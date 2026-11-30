@@ -109,29 +109,28 @@ export default function CompanyPage() {
         <div style={{ minWidth: 0 }}>
           <h1>{c.name}</h1>
           <p className="one">{c.oneLiner}</p>
-          <div className="facts" style={{ marginTop: 8 }}>
-            <span>{c.sector}</span>
-            <span>{c.hq}</span>
-            {c.stage && <span>{c.stage}</span>}
+          <div className="cotags">
+            <span className="ctag">
+              {Icon.building()} {c.sector}
+            </span>
+            <span className="ctag">{c.hq}</span>
+            {c.stage && <span className="ctag">{c.stage}</span>}
             {c.headcountBand && (
-              <span title={`Team size as a LinkedIn-style band${c.headcountAsOf ? `, as of ${roundDateLabel(c.headcountAsOf)}` : ""}. Trackers differ; the band is the safest read.`}>
-                {c.headcountBand} employees
+              <span className="ctag" title={`Team size as a LinkedIn-style band${c.headcountAsOf ? `, as of ${roundDateLabel(c.headcountAsOf)}` : ""}. Trackers differ; the band is the safest read.`}>
+                {Icon.people()} {c.headcountBand} employees
                 {c.headcountSourceUrl && (
-                  <>
-                    {" "}
-                    <ExtLink href={c.headcountSourceUrl} className="src">
-                      source
-                    </ExtLink>
-                  </>
+                  <ExtLink href={c.headcountSourceUrl} className="ctag-src">
+                    source
+                  </ExtLink>
                 )}
               </span>
             )}
-            <span>
+            <span className="ctag cbs">
               {cbsTieCount(c.id, db)} CBS {cbsTieCount(c.id, db) === 1 ? "person" : "people"}
             </span>
             {c.linkedinUrl && (
-              <ExtLink href={c.linkedinUrl} className="src">
-                LinkedIn page
+              <ExtLink href={c.linkedinUrl} className="ctag li">
+                {Icon.linkedin()} LinkedIn
               </ExtLink>
             )}
           </div>
@@ -194,7 +193,15 @@ export default function CompanyPage() {
               <div>
                 <div className="k">Total raised</div>
                 <div className="v">{c.totalRaised ? money(c.totalRaised) : "Not reported"}</div>
-                <div className="s">All rounds, as reported</div>
+                <div className="s">
+                  All rounds, as reported
+                  {c.totalRaisedSourceUrl && (
+                    <>
+                      {" · "}
+                      <ExtLink href={c.totalRaisedSourceUrl}>source</ExtLink>
+                    </>
+                  )}
+                </div>
               </div>
               <div>
                 <div className="k">Open roles</div>

@@ -176,7 +176,7 @@ function companyOut(c: Record<string, unknown>) {
     lastRoundSize: num(c.last_round_size_musd), lastRoundDate: c.last_round_date, priorRoundSize: num(c.prior_round_size_musd),
     totalRaised: num(c.total_raised_musd), investors: c.investors, valuationB: num(c.valuation_busd), priorValuationB: num(c.prior_valuation_busd),
     priorValuationDate: c.prior_valuation_date, valuationDate: c.valuation_date, valuationSourceUrl: c.valuation_source_url,
-    priorRoundLabel: c.prior_round_label, priorRoundDate: c.prior_round_date, priorRoundSourceUrl: c.prior_round_source_url, headcountBand: c.headcount_band, headcountSourceUrl: c.headcount_source_url, headcountAsOf: c.headcount_as_of, sourceUrl: c.source_url, dataSource: c.data_source, lastVerified: c.last_verified,
+    priorRoundLabel: c.prior_round_label, priorRoundDate: c.prior_round_date, priorRoundSourceUrl: c.prior_round_source_url, headcountBand: c.headcount_band, headcountSourceUrl: c.headcount_source_url, headcountAsOf: c.headcount_as_of, totalRaisedSourceUrl: c.total_raised_source_url, sourceUrl: c.source_url, dataSource: c.data_source, lastVerified: c.last_verified,
     linkedinUrl: c.linkedin_url, cbsLookup: c.cbs_lookup, cbsPeopleFound: num(c.cbs_people_found), ats: c.ats, careersUrl: c.careers_page_url,
     openRolesTotal: num(c.open_roles_total), openNycBusinessRoles: num(c.open_nyc_business_roles), atsChecked: c.ats_checked, rolesRefreshedAt: c.roles_refreshed_at,
   };

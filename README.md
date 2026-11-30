@@ -109,7 +109,7 @@ One-time setup (account owner):
    ```
 
 5. Sign-in: in the dashboard, Workers & Pages → unicorn-bridge → Settings → Domains & Routes → **Enable Cloudflare Access** on the workers.dev URL. Edit the policy: Include → Emails ending in `@columbia.edu` and `@gsb.columbia.edu`; login method One-time PIN. Add a second Access application for the path `/remove` and `/api/removal` with a **Bypass** policy, so people who are listed can ask to be removed without a Columbia email.
-6. Set the Worker variables: `ACCESS_TEAM_DOMAIN` (your `<team>.cloudflareaccess.com`), `ACCESS_AUD` (the application's audience tag), `TEAM_EMAILS`, and the secret `ANTHROPIC_API_KEY` (`npx wrangler secret put ANTHROPIC_API_KEY`).
+6. Set the account-specific settings as secrets (the repo is public, so they never go in `wrangler.jsonc`): `ACCESS_TEAM_DOMAIN` (your `<team>.cloudflareaccess.com`), `ACCESS_AUD` (the Access application's audience tag, which tells the Worker a sign-in was issued for this app), `TEAM_EMAILS` (comma-separated product team and CMC emails, who see the data upload and team tools), and optionally `ANTHROPIC_API_KEY`. Use `npx wrangler secret put NAME` for each. Until they are set, every data request is refused.
 
 The roles refresh needs the Workers Paid plan ($5/month): the free plan allows 10 ms of CPU and 50 outside requests per run, and the refresh calls 91 job boards.
 

@@ -621,3 +621,22 @@ svg.net { display: block; width: 100%; height: auto; --m-strong: #ff7a45; --m-wa
 .barrow i { background: linear-gradient(90deg, #1f5fbf, #69b4ff); }
 .quiet { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
 .quiet a { color: var(--ink); font-weight: 600; }
+
+/* Company header: facts as tags */
+.cotags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.ctag { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--sunk); font-size: 12.5px; color: var(--ink-2); line-height: 1.4; text-decoration: none; }
+.ctag svg { width: 13px; height: 13px; flex: none; opacity: 0.8; }
+.ctag.cbs { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 30%, var(--line)); color: var(--accent-ink); font-weight: 600; }
+.ctag.li { color: #0a66c2; border-color: rgba(10, 102, 194, 0.35); background: rgba(10, 102, 194, 0.08); font-weight: 600; transition: background 0.2s ease; }
+.ctag.li:hover { background: rgba(10, 102, 194, 0.16); }
+.ctag.li svg { opacity: 1; }
+.ctag-src { font-size: 11.5px; color: var(--muted); margin-left: 2px; }
+@media (prefers-color-scheme: dark) { .ctag.li { color: #70b5f9; border-color: rgba(112, 181, 249, 0.4); background: rgba(112, 181, 249, 0.1); } }
+
+/* For You: give the map more room */
+.fy-top { grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr); }
+.fy-map svg { max-height: 560px; }
+/* Narrower top-3 column: reason gets the full width, the button sits under it */
+.t3-person { grid-template-columns: auto minmax(0, 1fr); row-gap: 8px; }
+.t3-person .btn { grid-column: 2; justify-self: start; }
+.t3-why { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }

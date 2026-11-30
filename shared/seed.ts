@@ -65,6 +65,7 @@ export interface CompanyRec {
   prior_valuation_busd: number | null; prior_valuation_date: string | null;
   valuation_date: string | null; valuation_source_url: string | null; prior_round_label: string | null; prior_round_date: string | null; prior_round_source_url: string | null;
   headcount_band: string | null; headcount_source_url: string | null; headcount_as_of: string | null;
+  total_raised_source_url: string | null;
   source_url: string; data_source: string; last_verified: string; linkedin_url: string | null;
   cbs_lookup: string; cbs_people_found: number | null; ats: string | null; ats_token: string | null;
   ats_api_url: string | null; ats_confidence: string | null; careers_page_url: string | null;
@@ -193,6 +194,7 @@ export function buildBundle(input: SeedInput): { bundle: SeedBundle; report: Imp
     headcount_band: headcountBand(c.headcount_band) ?? null,
     headcount_source_url: str(c.headcount_source_url),
     headcount_as_of: str(c.headcount_as_of),
+    total_raised_source_url: str(c.total_raised_source_url),
     source_url: c.source_url,
     data_source: c.data_source ?? "",
     last_verified: c.last_verified,

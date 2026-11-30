@@ -53,7 +53,7 @@ for (const f of companyFixes) {
   c[f.field] = f.value;
   changes.push(`Company ${f.company_id} (${c.name}): ${f.field} = "${f.value}" (${f.reason})`);
 }
-const FUNDING_EXTRA = ["prior_valuation_busd", "prior_valuation_date", "valuation_date", "valuation_source_url", "prior_round_label", "prior_round_date", "prior_round_source_url", "headcount_band", "headcount_source_url", "headcount_as_of"];
+const FUNDING_EXTRA = ["prior_valuation_busd", "prior_valuation_date", "valuation_date", "valuation_source_url", "prior_round_label", "prior_round_date", "prior_round_source_url", "headcount_band", "headcount_source_url", "headcount_as_of", "total_raised_source_url"];
 for (const c of Company) for (const k of FUNDING_EXTRA) c[k] ??= "";
 for (const f of read(join(curDir, "role_fixes.csv"))) {
   const r = Role.find((x) => x.role_id === f.role_id);

@@ -21,7 +21,7 @@ export async function exportTables(env: Env): Promise<Record<"Company" | "Person
     total_raised_musd: s(c.total_raised_musd), step_up: "", investors: s(c.investors), valuation_busd_reported: s(c.valuation_busd),
     prior_valuation_busd: s(c.prior_valuation_busd), prior_valuation_date: s(c.prior_valuation_date), valuation_date: s(c.valuation_date),
     valuation_source_url: s(c.valuation_source_url), prior_round_label: s(c.prior_round_label), prior_round_date: s(c.prior_round_date),
-    prior_round_source_url: s(c.prior_round_source_url), headcount_band: s(c.headcount_band), headcount_source_url: s(c.headcount_source_url), headcount_as_of: s(c.headcount_as_of), source_url: s(c.source_url), data_source: s(c.data_source), last_verified: s(c.last_verified),
+    prior_round_source_url: s(c.prior_round_source_url), headcount_band: s(c.headcount_band), headcount_source_url: s(c.headcount_source_url), headcount_as_of: s(c.headcount_as_of), total_raised_source_url: s(c.total_raised_source_url), source_url: s(c.source_url), data_source: s(c.data_source), last_verified: s(c.last_verified),
     linkedin_url: s(c.linkedin_url), cbs_lookup: s(c.cbs_lookup), cbs_people_found: s(c.cbs_people_found), ats: s(c.ats), ats_token: s(c.ats_token),
     ats_api_url: s(c.ats_api_url), ats_confidence: s(c.ats_confidence), careers_page_url: s(c.careers_page_url), open_roles_total: s(c.open_roles_total),
     open_nyc_business_roles: s(c.open_nyc_business_roles), ats_checked: s(c.ats_checked),

@@ -64,6 +64,7 @@ export interface Company {
   headcountBand: string | null; // LinkedIn-style band, e.g. "51-200"
   headcountSourceUrl: string | null;
   headcountAsOf: string | null;
+  totalRaisedSourceUrl: string | null;
   priorRoundLabel: string | null;
   priorRoundDate: string | null;
   priorRoundSourceUrl: string | null;
