@@ -111,17 +111,18 @@ export const SEED_FUNCTION_MAP: Record<string, FunctionId> = {
 
 /** Titles that are not business roles (engineering, design, recruiting, legal, clinical, support desk). */
 const NON_BUSINESS =
-  /\b(engineer|engineering|developer|software|swe\b|sre\b|devops|data scientist|machine learning|ml\b|research scientist|researcher|scientist|designer|design\b|ux\b|ui\b|recruit|talent acquisition|sourcer|counsel|attorney|lawyer|paralegal|compliance analyst|nurse|physician|clinical|clinician|therapist|pharmacist|medical director|md\b|security analyst|it support|helpdesk|help desk|technician|support specialist|support agent|accountant|accounting|controller|payroll|bookkeep|tax\b|audit|warehouse|driver|courier|chef|cook|barista|store associate|retail associate|receptionist|executive assistant|office manager|intern, engineering|qa\b|quality assurance|architect)\b/i;
+  /\b(engineer\w*|developer|software|swe\b|sre\b|devops|data scientist|machine learning|ml\b|research scientist|researcher|scientist|designer|design\b|ux\b|ui\b|recruit\w*|talent acquisition|talent partner|sourcer|counsel|people (operations|ops|programs?|business partner|partner|team|experience)|human resources|hr\b|hrbp|total rewards|benefits (specialist|manager|analyst)|revenue cycle|billing|claims|medical coder|coding specialist|attorney|lawyer|paralegal|compliance analyst|nurse|physician|clinical|clinician|therapist|pharmacist|medical director|md\b|security analyst|it support|helpdesk|help desk|technician|support specialist|support agent|accountant|accounting|controller|payroll|bookkeep|tax\b|audit|warehouse|driver|courier|chef|cook|barista|store associate|retail associate|receptionist|executive assistant|office manager|intern, engineering|qa\b|quality assurance|architect)\b/i;
 
 const RULES: [FunctionId, RegExp][] = [
-  ["cos", /\b(chief of staff|founder'?s associate|founding (operator|generalist|business)|first business hire|generalist)\b/i],
-  ["deployment", /\b(forward[- ]deployed|deployment|deployed|engagement (manager|director|lead)|implementation|onboarding|customer success|client success|solutions? (consultant|strategist|engineer|lead|manager)|ai strategist|strategist|customer strategy|client strategy|account manag|technical account|value (engineer|consultant)|professional services|delivery (manager|lead))\b/i],
-  ["finance", /\b(strategic finance|fp&a|fp and a|financial planning|bizfin|business finance|corporate development|corp dev|investor relations|treasury|m&a)\b/i],
-  ["partnerships", /\b(partnership|partner (manager|enablement|success|development|marketing)|business development|\bbd\b|bdr|alliances?|channel|ecosystem|distribution)\b/i],
+  ["cos", /\b(chief of staff|founder'?s (associate|office)|office of the ceo|founding (operator|generalist|business)|first business hire|generalist)\b/i],
+  ["growth-marketing", /\bproduct marketing\b/i],
+  ["finance", /\b(strategic finance|fp&a|fp and a|financial planning|bizfin|business finance|finance|corporate development|corp dev|investor relations|treasury|m&a)\b/i],
+  ["deployment", /\b(forward[- ]deployed|deployment|deployed|engagement (manager|director|lead)|implementation|onboarding|customer (success|activation|experience|strategy|outcomes|solutions)|client (success|strategy|solutions|management)|member experience|partner experience|solutions? (consultant\w*|consulting|strategist|lead|manager)|ai strategist|strategist|account manag\w*|technical account|value (consultant|advisor)|professional services|delivery (manager|lead))\b/i],
+  ["partnerships", /\b(partnerships?|partner (manager|enablement|success|development|marketing)|business development|bd\b|bdr|alliances?|channels?|ecosystem|distribution|consultant relations)\b/i],
+  ["gtm", /\b(account executive|ae\b|sales|gtm|go-to-market|go to market|revenue|rev ?ops|enablement|seller|business representative|sdr|commercial|territory|enterprise (account|executive|coverage)|coverage|deal desk|regional director|strategic accounts?|key accounts?)\b/i],
   ["product", /\b(product (manager|lead|owner|operations|ops|director|strategy)|head of product|director of product|vp,? product|pm\b|group product|technical program manager)\b/i],
-  ["growth-marketing", /\b(growth|marketing|brand|lifecycle|content|narrative|communications|comms|community|demand gen|seo|social media|pr\b|public relations|creative strategist)\b/i],
-  ["gtm", /\b(account executive|\bae\b|sales|gtm|go-to-market|go to market|revenue|rev ?ops|enablement|seller|business representative|sdr|commercial|territory|enterprise (account|executive))\b/i],
-  ["strategy-ops", /\b(strategy|strategic|operations|bizops|biz ops|business operations|program manager|programs|special projects|ops\b|operator|planning|analytics|business analyst|insights|policy)\b/i],
+  ["growth-marketing", /\b(growth|marketing|brand|lifecycle|content|narratives?|storytelling|communications|comms|community|demand gen\w*|analyst relations|seo|social media|pr\b|public relations|creative strategist)\b/i],
+  ["strategy-ops", /\b(strategy|strategic|operations|bizops|biz ops|business operations|program manager|programs|special projects|ops\b|operator|planning|analytics|business analyst|data analyst|product analyst|insights|policy|business functions)\b/i],
 ];
 
 export interface TitleClass {
@@ -192,7 +193,7 @@ export function payFromText(text: string): { pay: string; evidence: string } | n
 }
 
 const VISA_NO = /\b(unable to|cannot|can ?not|can't|do(es)? not|will not|won't|not able to)\s+(provide |offer )?(visa )?sponsor(ship)?|no (visa )?sponsorship|sponsorship (is )?not (available|provided|offered)|must be (legally )?authori[sz]ed to work in the (u\.?s\.?|united states) without (the need for )?(current or future )?(visa )?sponsorship/i;
-const VISA_YES = /\b(will|can|able to|do|does|we)\s+(provide |offer )?(visa )?sponsor|visa sponsorship (is )?(available|provided|offered)|sponsorship (is )?available|h-?1b sponsorship (is )?(available|provided|offered)/i;
+const VISA_YES = /\b(will|can|are able to|is able to|we)\s+(provide |offer |support )?(visa|h-?1b|work visa|immigration) sponsorship|\b(we|will|can)\s+sponsor\s+(visas?|h-?1b|work visas?|employment visas?)|visa sponsorship (is )?(available|provided|offered|supported)|h-?1b sponsorship (is )?(available|provided|offered)|sponsor(ship)? (for|of) (work )?visas? (is )?(available|offered)/i;
 
 /** "Yes" / "No" only from explicit wording, with the exact phrase as evidence. Otherwise "Not stated". */
 export function visaFromText(text: string): { visa: "Yes" | "No" | "Not stated"; evidence: string } {

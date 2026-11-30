@@ -143,7 +143,8 @@ export async function refreshRoles(env: Env, onlyCompanyIds?: string[]): Promise
 
   // 2. Location filter, then classification (cache → rules → AI).
   const cache = new Map<string, { business: boolean; fn: string | null }>();
-  for (const row of (await env.DB.prepare("SELECT title_norm, business, function FROM title_class").all<{ title_norm: string; business: number; function: string | null }>()).results)
+  // Only answers from AI or a person are reused; rules are re-run each time so rule fixes apply.
+  for (const row of (await env.DB.prepare("SELECT title_norm, business, function FROM title_class WHERE source IN ('ai', 'human')").all<{ title_norm: string; business: number; function: string | null }>()).results)
     cache.set(row.title_norm, { business: !!row.business, fn: row.function });
   const local = fetched.map(({ c, postings }) => ({ c, all: postings, postings: postings.filter((p) => isNycOrRemoteUS(p.locations, p.isRemote)) }));
   const unknown = new Set<string>();
@@ -173,11 +174,13 @@ export async function refreshRoles(env: Env, onlyCompanyIds?: string[]): Promise
       summary.failed.push({ company: "(AI classification)", error: String((e as Error).message ?? e) });
     }
   }
+  // Titles nobody could place are listed for the team (and retried next run); their postings are skipped.
+  for (const t of unknown) if (!cache.has(titleKey(t))) newClass.push({ key: titleKey(t), business: false, fn: null, source: "unknown" });
   const now = new Date().toISOString();
   for (let i = 0; i < newClass.length; i += 50) {
     await env.DB.batch(
       newClass.slice(i, i + 50).map((n) =>
-        env.DB.prepare("INSERT INTO title_class (title_norm, business, function, source, updated_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(title_norm) DO NOTHING").bind(n.key, n.business ? 1 : 0, n.fn, n.source, now)
+        env.DB.prepare("INSERT INTO title_class (title_norm, business, function, source, updated_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(title_norm) DO UPDATE SET business = excluded.business, function = excluded.function, source = excluded.source, updated_at = excluded.updated_at WHERE title_class.source NOT IN ('ai', 'human')").bind(n.key, n.business ? 1 : 0, n.fn, n.source, now)
       )
     );
   }
