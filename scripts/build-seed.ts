@@ -7,7 +7,7 @@
  */
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
-import { buildBundle, bundleToSql, parseCsv, toCsv, type Row } from "../shared/seed";
+import { buildBundle, bundleToSql, insertSql, parseCsv, toCsv, type Row } from "../shared/seed";
 
 const root = join(import.meta.dirname, "..");
 const seedDir = join(root, "data/seed");
@@ -75,5 +75,24 @@ writeFileSync(join(outDir, "CHANGES.md"), `# Changes applied on top of seed v3\n
 
 console.log(JSON.stringify(report, null, 2));
 if (!report.ok) process.exit(1);
-writeFileSync(join(outDir, "seed.sql"), bundleToSql(bundle, { replaceRoles: false }).join("\n") + "\n");
+// Speaker ties read from the public CBS events feed and reviewed by hand (2026-11-30).
+const speakers = read(join(curDir, "speaker_candidates.csv")).map((s, i) => ({
+  id: `cur-${s.event_id}-${i}`,
+  event_id: s.event_id,
+  event_date: s.event_date,
+  club: s.club,
+  event_title: s.event_title,
+  speaker_name: s.speaker_name,
+  speaker_title: s.speaker_title,
+  company_name: s.company_name,
+  company_status: s.company_status,
+  startup: s.startup,
+  company_id: Company.find((c) => c.name.toLowerCase() === s.company_name.toLowerCase())?.company_id ?? null,
+  decision: s.decision,
+  reason: s.reason,
+  source: "curated",
+  created_at: new Date().toISOString(),
+}));
+const sql = [...bundleToSql(bundle, { replaceRoles: false }), "DELETE FROM speaker_candidate WHERE source = 'curated';", ...insertSql("speaker_candidate", speakers)];
+writeFileSync(join(outDir, "seed.sql"), sql.join("\n") + "\n");
 console.log(`Wrote data/build/seed.sql (${changes.length} curated changes)`);
