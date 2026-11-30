@@ -14,7 +14,7 @@ function rng(seed: number) {
   return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32);
 }
 
-export async function seedDemoActivity(env: Env, students = 42) {
+export async function seedDemoActivity(env: Env, students = 60) {
   await clearDemoActivity(env);
   const r = rng(20261207);
   const companies = (
@@ -50,7 +50,7 @@ export async function seedDemoActivity(env: Env, students = 42) {
     for (const cid of chosen) {
       const stage = STAGES[Math.floor(r() * STAGES.length)];
       stmts.push(env.DB.prepare("INSERT INTO saved (id, user_id, company_id, stage, date_saved, stage_changed) VALUES (?, ?, ?, ?, ?, ?)").bind(`${uid}-sv-${cid}`, uid, cid, stage, at(15 + Math.floor(r() * 15)), at(Math.floor(r() * 14))));
-      if (r() < 0.35) stmts.push(env.DB.prepare("INSERT INTO interest (id, user_id, company_id, resume_name, consent, joined) VALUES (?, ?, ?, 'resume.pdf', 1, ?)").bind(`${uid}-il-${cid}`, uid, cid, at(Math.floor(r() * 25))));
+      if (r() < 0.5) stmts.push(env.DB.prepare("INSERT INTO interest (id, user_id, company_id, resume_name, consent, joined) VALUES (?, ?, ?, 'resume.pdf', 1, ?)").bind(`${uid}-il-${cid}`, uid, cid, at(Math.floor(r() * 25))));
       const here = people.filter((p) => p.company_id === cid);
       if (stage !== "Saved" && here.length) {
         const p = here[Math.floor(r() * here.length)];

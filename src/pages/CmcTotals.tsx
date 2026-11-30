@@ -2,7 +2,9 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, useBridge, useToast } from "../lib/store";
 import DataUpload from "../components/DataUpload";
-import { Dialog } from "../components/ui";
+import { CompanyLogo, Dialog } from "../components/ui";
+import { Icon } from "../components/icons";
+import { cbsLabel, displayTitle, peopleAt } from "../lib/compute";
 
 interface CmcRow {
   id: string;
@@ -35,6 +37,8 @@ export default function CmcTotals() {
   const [sort, setSort] = useState<"activity" | "ties" | "roles" | "name">("activity");
   const [threshold, setThreshold] = useState<number | null>(null);
   const [editing, setEditing] = useState<CmcRow | null>(null);
+  const [drafting, setDrafting] = useState<CmcRow | null>(null);
+  const [allAsks, setAllAsks] = useState(false);
   const load = () =>
     api<CmcData>("/api/cmc").then((x) => {
       setD(x);
@@ -51,7 +55,15 @@ export default function CmcTotals() {
   );
   const messages = d.rows.reduce((n, r) => n + r.messages7, 0);
   const interest = d.rows.reduce((n, r) => n + r.interest, 0);
-  const asks = d.rows.filter((r) => r.interest >= 2 && r.interest > (r.roles ?? 0));
+  // Where students are lining up: most interest-list sign-ups, then most saves (one fact each, no score).
+  const asks = d.rows.filter((r) => r.interest >= 2).sort((a, b) => b.interest - a.interest || b.saves - a.saves || a.name.localeCompare(b.name));
+  const shownAsks = allAsks ? asks : asks.slice(0, 6);
+  const weekly = d.rows.filter((r) => r.messages7 > 0).sort((a, b) => b.messages7 - a.messages7);
+  const maxWeek = Math.max(1, ...weekly.map((r) => r.messages7));
+  const ninety = Date.now() - 90 * 864e5;
+  const quiet = d.rows
+    .filter((r) => !r.last_outreach || new Date(r.last_outreach).getTime() < ninety)
+    .sort((a, b) => b.ties - a.ties || a.name.localeCompare(b.name));
 
   const saveThreshold = async () => {
     if (threshold === null) return;
@@ -72,27 +84,6 @@ export default function CmcTotals() {
           </p>
         </div>
       </div>
-      {d.demoStudents > 0 && (
-        <div className="banner demo">
-          <b>Includes simulated activity from {d.demoStudents} demo students</b> to show how this view looks in use. Student-facing pages never show it.
-          {isTeam && (
-            <button
-              className="linkbtn small"
-              onClick={async () => {
-                await api("/api/team/demo-activity", { method: "POST", json: { action: "clear" } });
-                load();
-              }}
-            >
-              Clear demo activity
-            </button>
-          )}
-        </div>
-      )}
-      {asks.length > 0 && (
-        <div className="banner" style={{ background: "var(--warm-soft)", color: "var(--warm)" }}>
-          <b>Where to ask a startup to post a role or host a coffee chat:</b> {asks.map((r) => `${r.name} (${r.interest} students, ${r.roles ?? 0} roles)`).join(", ")}.
-        </div>
-      )}
       <div className="tiles">
         <div className="tile">
           <div className="n">
@@ -111,6 +102,104 @@ export default function CmcTotals() {
         <div className={`tile${d.busyContacts ? " alert" : ""}`}>
           <div className="n">{d.busyContacts}</div>
           <div className="l">contacts past the weekly limit (tagged "busy")</div>
+        </div>
+      </div>
+
+      {asks.length > 0 && (
+        <section className="panel asks" aria-labelledby="h-asks" style={{ marginBottom: 20 }}>
+          <div className="asks-head">
+            <div>
+              <h2 id="h-asks" style={{ fontSize: 18 }}>
+                Companies to approach
+              </h2>
+              <p className="small muted">Where students are lining up. Invite these startups to host a coffee chat or info session, or to post the roles students want.</p>
+            </div>
+            <span className="small muted">{asks.length} {asks.length === 1 ? "company" : "companies"} with 2+ sign-ups · most sign-ups first</span>
+          </div>
+          <div className="asks-grid">
+            {shownAsks.map((r) => (
+              <article key={r.id} className="ask">
+                <header>
+                  <CompanyLogo name={r.name} size="sm" />
+                  <div style={{ minWidth: 0 }}>
+                    <Link to={`/companies/${r.id}`} className="ask-co">
+                      {r.name}
+                    </Link>
+                    <div className="small muted">{r.stage ?? "Stage not reported"}</div>
+                  </div>
+                  <Demand list={r.interest} roles={r.roles ?? 0} />
+                </header>
+                <dl className="ask-stats">
+                  <div>
+                    <dt>{r.interest}</dt>
+                    <dd>on the interest list</dd>
+                  </div>
+                  <div>
+                    <dt>{r.saves}</dt>
+                    <dd>saved it</dd>
+                  </div>
+                  <div>
+                    <dt>{r.roles ?? 0}</dt>
+                    <dd>NYC roles</dd>
+                  </div>
+                  <div>
+                    <dt>{r.ties}</dt>
+                    <dd>CBS people</dd>
+                  </div>
+                </dl>
+                <div className="ask-foot">
+                  <span className="small">{(r.roles ?? 0) === 0 ? "No NYC roles posted: ask them to post one" : r.interest > (r.roles ?? 0) ? "More students than roles: invite them to campus" : "Strong interest: invite them to an info session"}</span>
+                  <button className="btn accent sm" onClick={() => setDrafting(r)}>
+                    {Icon.send()} Draft outreach
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+          {asks.length > shownAsks.length && (
+            <button className="btn ghost sm" style={{ alignSelf: "flex-start" }} onClick={() => setAllAsks(true)}>
+              Show all {asks.length}
+            </button>
+          )}
+        </section>
+      )}
+
+      <div className="grid2" style={{ marginBottom: 20 }}>
+        <div className="panel">
+          <h2 style={{ fontSize: 18, marginBottom: 12 }}>Messages sent this week</h2>
+          {weekly.length ? (
+            <div className="bars">
+              {weekly.slice(0, 12).map((r) => (
+                <div className="barrow" key={r.id}>
+                  <Link to={`/companies/${r.id}`}>{r.name}</Link>
+                  <span>
+                    <i style={{ width: `${Math.max(4, (r.messages7 / maxWeek) * 100)}%` }} />
+                  </span>
+                  <span>{r.messages7}</span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="small muted">No messages marked sent in the last 7 days.</p>
+          )}
+        </div>
+        <div className="panel">
+          <h2 style={{ fontSize: 18, marginBottom: 8 }}>
+            No outreach in 90 days <span className="small muted">· {quiet.length}</span>
+          </h2>
+          {quiet.length ? (
+            <ul className="quiet">
+              {quiet.slice(0, 12).map((r) => (
+                <li key={r.id}>
+                  <Link to={`/companies/${r.id}`}>{r.name}</Link>{" "}
+                  <span className="small muted">· {r.ties ? `${r.ties} CBS ${r.ties === 1 ? "person" : "people"}, none contacted` : "no CBS people on record"}</span>
+                </li>
+              ))}
+              {quiet.length > 12 && <li className="small muted">and {quiet.length - 12} more (sort the table below)</li>}
+            </ul>
+          ) : (
+            <p className="small muted">Every company has had outreach in the last 90 days.</p>
+          )}
         </div>
       </div>
 
@@ -142,7 +231,7 @@ export default function CmcTotals() {
             uploads below.
           </p>
           <p className="small muted">
-            {d.studentsSetUp} {d.studentsSetUp === 1 ? "student has" : "students have"} set up Bridge. {d.noOutreach90} companies have had no outreach in 90 days.
+            {d.studentsSetUp} {d.studentsSetUp === 1 ? "student has" : "students have"} set up Bridge.
           </p>
         </div>
       </div>
@@ -220,6 +309,7 @@ export default function CmcTotals() {
         </div>
       </div>
       {editing && <EditCompany row={editing} onClose={() => setEditing(null)} onSaved={load} />}
+      {drafting && <OutreachDraft row={drafting} onClose={() => setDrafting(null)} />}
     </>
   );
 }
@@ -269,6 +359,78 @@ function EditCompany({ row, onClose, onSaved }: { row: CmcRow; onClose: () => vo
           </button>
         </div>
       </form>
+    </Dialog>
+  );
+}
+
+/** An invitation the CMC sends from its own email. Aggregates only: never a student's name. Bridge sends nothing. */
+function OutreachDraft({ row, onClose }: { row: CmcRow; onClose: () => void }) {
+  const { db } = useBridge();
+  const toast = useToast();
+  const host = peopleAt(row.id, db, ["cbs", "speaker"])[0];
+  const roles = row.roles ?? 0;
+  const greeting = host ? `Hi ${host.person.name.split(" ")[0]},` : `Hi ${row.name} team,`;
+  const hostLine = host
+    ? host.position.kind === "cbs"
+      ? `As a ${cbsLabel(host.person)} alum, you'd be a natural host, and students would love to hear your path.`
+      : "After your talk at CBS, students would love a closer look at the team."
+    : "";
+  // A company that has already come to campus gets thanked first and asked back.
+  const past = db.engagements.filter((e) => e.companyId === row.id).sort((a, b) => (b.academicYear ?? "").localeCompare(a.academicYear ?? ""));
+  const thanks = past.length
+    ? `Thank you again for ${past.length > 1 ? `the ${past.length} CBS events your team has hosted, most recently the ${past[0].type.toLowerCase()}` : `the ${past[0].type.toLowerCase()}`}. Students are still asking about ${row.name}.`
+    : "";
+  const subject = `CBS students and ${row.name}: ${past.length ? "another" : "a"} coffee chat or info session this spring?`;
+  const initial = [
+    greeting,
+    "",
+    `I'm on the Career Management Center team at Columbia Business School.${thanks ? ` ${thanks}` : ""} ${row.interest} MBA students have joined our interest list for ${row.name} this term, and ${row.saves} are tracking it.${roles ? ` You have ${roles} business ${roles === 1 ? "role" : "roles"} open in New York,` : " We don't see business roles posted in New York yet,"} so we'd love to connect the two.`,
+    "",
+    `Would your team host a 45-minute coffee chat or info session in the next few weeks, on campus or virtual? We handle the room, promotion and RSVPs; you bring one or two people for a short talk and Q&A. ${hostLine}`.trim(),
+    "",
+    `We can also share a resume book from the students who opted in${roles ? "" : ", in case you're planning to hire for these roles soon"}.`,
+    "",
+    "Happy to work around your calendar.",
+    "",
+    "Best,",
+    "[Your name]",
+    "Career Management Center, Columbia Business School",
+  ].join("\n");
+  const [body, setBody] = useState(initial);
+  const copy = async () => {
+    await navigator.clipboard.writeText(`Subject: ${subject}\n\n${body}`);
+    toast("Copied. Paste it into your email.");
+  };
+  return (
+    <Dialog title={`Invite ${row.name}`} onClose={onClose}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        <p className="small muted">
+          {host ? (
+            <>
+              Suggested contact: <b style={{ color: "var(--ink)" }}>{host.person.name}</b>, {displayTitle(host.person, host.position)}. Or send it to their recruiting team.
+            </>
+          ) : (
+            "No CBS person on record here; send it to their recruiting or people team."
+          )}
+        </p>
+        <label className="field">
+          <span>Subject</span>
+          <input className="input" value={subject} readOnly />
+        </label>
+        <label className="field">
+          <span>Message</span>
+          <textarea className="input" rows={14} value={body} onChange={(e) => setBody(e.target.value)} />
+        </label>
+        <p className="small muted">Counts only, never student names. Bridge doesn't send anything: copy it into your own email.</p>
+        <div className="acts">
+          <button type="button" className="btn ghost" onClick={onClose}>
+            Close
+          </button>
+          <button type="button" className="btn accent" onClick={copy}>
+            {Icon.copy()} Copy email
+          </button>
+        </div>
+      </div>
     </Dialog>
   );
 }

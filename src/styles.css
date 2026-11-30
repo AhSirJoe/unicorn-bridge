@@ -601,3 +601,23 @@ svg.net { display: block; width: 100%; height: auto; --m-strong: #ff7a45; --m-wa
 .pattern .ptext { font-size: 18px; line-height: 1.3; margin: 4px 0 2px; letter-spacing: -0.005em; }
 .pattern-ico { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; color: #fff; font-size: 14px; background: linear-gradient(135deg, #0b2a4a, #1f5fbf); }
 .momentum { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+/* CMC: companies to approach */
+.asks { display: flex; flex-direction: column; gap: 14px; }
+.asks-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
+.asks-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; }
+.ask { border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 12px; background: var(--surface); transition: border-color 0.2s ease, box-shadow 0.2s ease; }
+.ask:hover { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); box-shadow: 0 6px 22px -14px color-mix(in srgb, var(--accent) 60%, transparent); }
+.ask header { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+.ask-co { font-family: var(--display); font-weight: 700; font-size: 16px; color: var(--ink); text-decoration: none; }
+.ask-co:hover { text-decoration: underline; }
+.ask-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 0; }
+.ask-stats > div { background: var(--sunk); border-radius: 8px; padding: 6px 8px; }
+.ask-stats dt { font-family: var(--display); font-weight: 700; font-size: 17px; }
+.ask-stats dd { margin: 0; font-size: 11.5px; color: var(--muted); line-height: 1.2; }
+.ask-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.barrow a { color: var(--ink); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.barrow a:hover { text-decoration: underline; }
+.barrow i { background: linear-gradient(90deg, #1f5fbf, #69b4ff); }
+.quiet { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.quiet a { color: var(--ink); font-weight: 600; }
