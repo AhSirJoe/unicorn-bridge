@@ -7,6 +7,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import type {
   Affiliation,
   Company,
+  CompanyEngagement,
   Flag,
   FlagStatus,
   FlagTarget,
@@ -32,6 +33,7 @@ export interface Db {
   people: Person[];
   positions: Position[];
   affiliations: Affiliation[];
+  engagements: CompanyEngagement[];
   peers: Peer[];
   busy: Set<string>;
   companyReplies30: Record<string, number>;
@@ -68,7 +70,7 @@ const uid = (p: string) => `${p}-${Date.now().toString(36)}-${Math.random().toSt
 const now = () => new Date().toISOString();
 const rank = (s: PipelineStage) => PIPELINE_STAGES.indexOf(s);
 const EMPTY_DB: Db = {
-  companies: [], roles: [], people: [], positions: [], affiliations: [], peers: [], busy: new Set(), companyReplies30: {}, settings: { busyThreshold: 5 }, rolesRefreshedAt: null,
+  companies: [], roles: [], people: [], positions: [], affiliations: [], engagements: [], peers: [], busy: new Set(), companyReplies30: {}, settings: { busyThreshold: 5 }, rolesRefreshedAt: null,
 };
 
 function useBridgeState() {
@@ -97,7 +99,7 @@ function useBridgeState() {
       setUser(d.me);
       setIsTeam(d.isTeam);
       setDb({
-        companies: d.companies, roles: d.roles, people: d.people, positions: d.positions, affiliations: d.affiliations, peers: d.peers,
+        companies: d.companies, roles: d.roles, people: d.people, positions: d.positions, affiliations: d.affiliations, engagements: d.engagements ?? [], peers: d.peers,
         busy: new Set(d.busyPersonIds), companyReplies30: d.companyReplies30, settings: d.settings, rolesRefreshedAt: d.rolesRefreshedAt,
       });
       setProfile(d.profile);

@@ -287,6 +287,11 @@ export default function Directory() {
                         </span>
                       ))}
                       {!c.ats && <span className="tag">No public job board</span>}
+                      {db.engagements.some((e) => e.companyId === c.id) && (
+                        <span className="tag cbsdna" title="Has held info sessions or hosted visits for CBS students">
+                          Recruits at CBS · {db.engagements.filter((e) => e.companyId === c.id).length} events
+                        </span>
+                      )}
                     </div>
                     <div className="meta">
                       <span className="ties">

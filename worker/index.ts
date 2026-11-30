@@ -105,7 +105,7 @@ on("GET", "/api/data", async ({ env, who }) => {
   const threshold = Number((await env.DB.prepare("SELECT value FROM setting WHERE key = 'busy_threshold'").first<{ value: string }>())?.value ?? 5);
   const week = new Date(Date.now() - 7 * 864e5).toISOString();
   const month = new Date(Date.now() - 30 * 864e5).toISOString();
-  const [companies, roles, people, positions, affiliations, busy, replies, peers, profile, saved, mine, interest, flags, lastRun] = await env.DB.batch<Record<string, unknown>>([
+  const [companies, roles, people, positions, affiliations, busy, replies, peers, profile, saved, mine, interest, flags, lastRun, engagements] = await env.DB.batch<Record<string, unknown>>([
     env.DB.prepare("SELECT * FROM company ORDER BY name"),
     env.DB.prepare("SELECT id, company_id, title_as_posted, function, job_type, seniority, location, pay_stated, pay_evidence, visa_stated, visa_evidence, posting_url, posted_date, source, first_seen, last_verified FROM role WHERE business = 1 AND closed_at IS NULL"),
     env.DB.prepare(
@@ -130,6 +130,7 @@ on("GET", "/api/data", async ({ env, who }) => {
     env.DB.prepare("SELECT id, company_id, resume_name, resume_size, consent, joined, removed FROM interest WHERE user_id = ?").bind(me.id),
     env.DB.prepare("SELECT * FROM flag WHERE user_id = ?").bind(me.id),
     env.DB.prepare("SELECT finished_at, status FROM refresh_run WHERE kind = 'roles' AND finished_at IS NOT NULL ORDER BY finished_at DESC LIMIT 1"),
+    env.DB.prepare("SELECT * FROM company_engagement ORDER BY academic_year DESC, event_date DESC"),
   ]);
   const p = (profile.results[0] ?? null) as Record<string, string> | null;
   return json({
@@ -158,6 +159,10 @@ on("GET", "/api/data", async ({ env, who }) => {
       id: i.id, companyId: i.company_id, resumeName: i.resume_name, resumeSize: i.resume_size, consentToShare: !!i.consent, joined: i.joined, removed: i.removed,
     })),
     flags: flags.results.map(flagOut),
+    engagements: engagements.results.map((e: Record<string, unknown>) => ({
+      id: e.id, companyId: e.company_id, type: e.type, title: e.title, academicYear: e.academic_year, eventDate: e.event_date,
+      organizer: e.organizer, location: e.location, people: parse<string[]>(e.people as string, []), sourceUrl: e.source_url,
+    })),
   });
 });
 

@@ -549,3 +549,13 @@ table.t td.num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .fnbox.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .fnbox svg { width: 13px; height: 13px; }
 .parsed { margin: 2px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 2px; }
+/* CBS history band */
+.history-band { border-radius: 16px; padding: 18px 20px; margin-bottom: 22px; border: 1px solid rgba(52, 211, 153, 0.45); background: radial-gradient(120% 140% at 0% 0%, rgba(52, 211, 153, 0.18) 0%, transparent 60%), var(--surface); }
+.history-band .small-head { font-family: var(--display); font-weight: 700; font-size: 20px; margin: 4px 0 12px; }
+.hist { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.hcol { display: flex; flex-direction: column; gap: 8px; }
+.hyear { font-family: var(--mono); font-size: 12px; color: var(--muted); letter-spacing: 0.06em; }
+.hitem { border-radius: 10px; padding: 10px 12px; background: var(--sunk); display: flex; flex-direction: column; gap: 2px; border-left: 3px solid #34d399; }
+.hitem.visit { border-left-color: #fbbf24; }
+.tag.cbsdna { background: rgba(52, 211, 153, 0.16); color: #059669; border-color: transparent; font-weight: 600; }
+@media (prefers-color-scheme: dark) { .tag.cbsdna { color: #6ee7b7; } }

@@ -106,6 +106,7 @@ const PROGRAM_SHORT: [RegExp, string][] = [
 ];
 /** "CBS MBA '26" when the program and class year were checked, otherwise just "CBS". */
 export function cbsLabel(p: Person): string {
+  if (p.cbsProgram && /^columbia\b/i.test(p.cbsProgram)) return p.cbsProgram.replace(/^Columbia MS Business Analytics$/i, "Columbia MSBA");
   if (!p.cbsProgram || !p.cbsClassYear) return "CBS";
   const prog = PROGRAM_SHORT.find(([re]) => re.test(p.cbsProgram!))?.[1];
   return prog ? `CBS ${prog} '${p.cbsClassYear.slice(-2)}` : "CBS";

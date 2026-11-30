@@ -195,3 +195,17 @@ export interface Flag {
   created: ISOTime;
   resolved: ISODate | null;
 }
+
+/** CBS history with a company: info sessions, HQ visits, treks. */
+export interface CompanyEngagement {
+  id: string;
+  companyId: string;
+  type: string;
+  title: string;
+  academicYear: string | null;
+  eventDate: string | null;
+  organizer: string | null;
+  location: string | null;
+  people: string[]; // person ids who represented the company
+  sourceUrl: string | null;
+}

@@ -31,6 +31,7 @@ for (const e of read(join(curDir, "person_extras.csv"))) {
   const p = Person.find((x) => x.person_id === e.person_id);
   if (!p) throw new Error(`person_extras: unknown ${e.person_id}`);
   for (const k of ["current_title", "start_month", "location", "past_employers", "function"]) p[k] = e[k] ?? "";
+  if (e.cbs_program) p.cbs_program = e.cbs_program;
   changes.push(`Person ${e.person_id} (${p.name}): added title, start month, city, past employers, function`);
 }
 for (const p of Person) for (const k of ["current_title", "start_month", "location", "past_employers", "function"]) p[k] ??= "";
@@ -62,7 +63,8 @@ for (const f of read(join(curDir, "role_fixes.csv"))) {
 }
 
 const Affiliation = read(join(curDir, "affiliations.csv"));
-const { bundle, report } = buildBundle({ Company, Person, Position, Role, Affiliation });
+const Engagement = read(join(curDir, "engagement.csv"));
+const { bundle, report } = buildBundle({ Company, Person, Position, Role, Affiliation, Engagement });
 
 mkdirSync(outDir, { recursive: true });
 const drop = (rows: Row[], cols: string[]) => rows.map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => !cols.includes(k))));
@@ -71,6 +73,7 @@ writeFileSync(join(outDir, "Person.csv"), toCsv(drop(Person, ["connection_degree
 writeFileSync(join(outDir, "Position.csv"), toCsv(Position));
 writeFileSync(join(outDir, "Role.csv"), toCsv(Role));
 if (Affiliation.length) writeFileSync(join(outDir, "Affiliation.csv"), toCsv(Affiliation));
+if (Engagement.length) writeFileSync(join(outDir, "Engagement.csv"), toCsv(Engagement));
 writeFileSync(join(outDir, "CHANGES.md"), `# Changes applied on top of seed v3\n\n${changes.map((c) => `- ${c}`).join("\n")}\n`);
 
 console.log(JSON.stringify(report, null, 2));

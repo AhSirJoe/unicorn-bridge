@@ -88,8 +88,13 @@ export interface RoleRec {
   job_type: string; location: string; pay_stated: string | null; visa_stated: string; posting_url: string;
   posted_date: string | null; source: string; first_seen: string; last_verified: string; closed_at: string | null;
 }
+export interface EngagementRec {
+  id: string; company_id: string; type: string; title: string; academic_year: string | null; event_date: string | null;
+  organizer: string | null; location: string | null; people: string; source_url: string | null; note: string | null;
+}
 export interface SeedBundle {
   companies: CompanyRec[]; people: PersonRec[]; positions: PositionRec[]; affiliations: AffiliationRec[]; roles: RoleRec[];
+  engagements?: EngagementRec[];
 }
 export interface ImportReport {
   ok: boolean;
@@ -120,6 +125,7 @@ export interface SeedInput {
   Person: Row[];
   Position: Row[];
   Role?: Row[];
+  Engagement?: Row[]; // CBS history: engagement_id, company_id, type, title, academic_year, event_date, organizer, location, people (ids or names, | separated), source_url, note
   Affiliation?: Row[]; // speaker ties: speaker_name, speaker_title, company_id, event_name, event_date, club, type, source_url, status
 }
 
@@ -318,9 +324,30 @@ export function buildBundle(input: SeedInput): { bundle: SeedBundle; report: Imp
     });
   }
 
+  let engagements: EngagementRec[] | undefined;
+  if (input.Engagement) {
+    engagements = [];
+    for (const e of input.Engagement) {
+      if (!companyIds.has(e.company_id)) {
+        errors.push(`Engagement ${e.engagement_id}: unknown company ${e.company_id}`);
+        continue;
+      }
+      const ids = (e.people ?? "")
+        .split("|")
+        .map((x) => x.trim())
+        .filter(Boolean)
+        .map((x) => personById.get(x)?.id ?? people.find((p) => p.name.toLowerCase() === x.toLowerCase())?.id ?? null)
+        .filter((x): x is string => !!x);
+      engagements.push({
+        id: e.engagement_id, company_id: e.company_id, type: e.type, title: e.title, academic_year: str(e.academic_year), event_date: str(e.event_date),
+        organizer: str(e.organizer), location: str(e.location), people: JSON.stringify(ids), source_url: str(e.source_url), note: str(e.note),
+      });
+    }
+  }
+
   const shown = positions.filter((p) => p.card_kind !== "hidden").length;
   return {
-    bundle: { companies, people, positions, affiliations, roles },
+    bundle: { companies, people, positions, affiliations, roles, engagements },
     report: {
       ok: errors.length === 0,
       errors,
@@ -335,6 +362,7 @@ export function buildBundle(input: SeedInput): { bundle: SeedBundle; report: Imp
         speakers: positions.filter((p) => p.card_kind === "speaker").length,
         affiliations: affiliations.length,
         roles: roles.length,
+        engagements: engagements?.length ?? 0,
       },
     },
   };
@@ -359,6 +387,7 @@ export function bundleToSql(b: SeedBundle, opts: { replaceRoles?: boolean } = {}
   const out = [
     "PRAGMA defer_foreign_keys = true;",
     "DELETE FROM affiliation;",
+    ...(b.engagements ? ["DELETE FROM company_engagement;"] : []),
     "DELETE FROM position;",
     "DELETE FROM person;",
     ...(opts.replaceRoles ? ["DELETE FROM role;"] : []),
@@ -374,6 +403,7 @@ export function bundleToSql(b: SeedBundle, opts: { replaceRoles?: boolean } = {}
       `INSERT INTO role (${keys.join(", ")}) VALUES (${keys.map((k) => lit((r as unknown as Record<string, unknown>)[k])).join(", ")}) ON CONFLICT(posting_url) DO NOTHING;`
     );
   }
+  if (b.engagements) out.push(...insertSql("company_engagement", b.engagements));
   // A removal honored earlier stays honored even if a re-uploaded CSV says opted_out = no.
   out.push("UPDATE person SET opted_out = 1 WHERE id IN (SELECT person_id FROM removal_request WHERE status = 'Done' AND person_id IS NOT NULL);");
   return out;

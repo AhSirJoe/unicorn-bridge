@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
 import { useBridge, useToast } from "../lib/store";
 import { fnName, fnShort } from "../data/helpers";
-import { PIPELINE_STAGES, type PipelineStage, type Role } from "../data/types";
+import { PIPELINE_STAGES, type CompanyEngagement, type PipelineStage, type Role } from "../data/types";
 import {
   billions,
   cbsTieCount,
@@ -82,6 +82,7 @@ export default function CompanyPage() {
   const val = valuationChange(c);
   const newRoles = newRoles30d(c.id, db.roles);
   const pattern = companyPattern(c.id, db);
+  const history = db.engagements.filter((e) => e.companyId === c.id);
   const replies = db.companyReplies30[c.id] ?? 0;
   const shownCbs = peopleAt(c.id, db, ["cbs"]).length;
   const mine = myInteractions.filter((i) => i.companyId === c.id).sort((a, b) => b.date.localeCompare(a.date));
@@ -153,6 +154,8 @@ export default function CompanyPage() {
               <p className="small muted">A fact from their profiles, not a recommendation. You draw the conclusion.</p>
             </section>
           )}
+
+          {history.length > 0 && <CbsHistory items={history} name={c.name} openPerson={openPeer} />}
 
           {/* Overview and funding: reported figures, each with a source and date */}
           <section aria-labelledby="h-overview">
@@ -519,5 +522,60 @@ function RoleRow({ r, onFlag, needsVisa, cbsHere }: { r: Role; onFlag: () => voi
         </button>
       </div>
     </div>
+  );
+}
+
+/** The company's CBS history: info sessions, HQ visits and who came. A strong signal that they hire from CBS. */
+function CbsHistory({ items, name, openPerson }: { items: CompanyEngagement[]; name: string; openPerson: (id: string) => void }) {
+  const { db } = useBridge();
+  const years = [...new Set(items.map((e) => e.academicYear ?? "Other"))];
+  const types = [...new Set(items.map((e) => e.type))];
+  return (
+    <section className="history-band" aria-labelledby="h-history">
+      <div className="eyebrow" id="h-history">
+        {name} at CBS
+      </div>
+      <p className="ptext small-head">
+        {items.length} CBS {items.length === 1 ? "event" : "events"} in {years.length} {years.length === 1 ? "year" : "years"}: {types.map((t) => `${items.filter((e) => e.type === t).length} ${t.toLowerCase()}${items.filter((e) => e.type === t).length === 1 ? "" : "s"}`).join(" and ")}.
+      </p>
+      <div className="hist">
+        {years.map((y) => (
+          <div key={y} className="hcol">
+            <div className="hyear">{y.replace("-", "–")}</div>
+            {items
+              .filter((e) => (e.academicYear ?? "Other") === y)
+              .map((e) => (
+                <div key={e.id} className={`hitem ${e.type === "HQ visit" ? "visit" : "session"}`}>
+                  <b>{e.type}</b>
+                  <span className="small muted">
+                    {[e.organizer && `with the ${e.organizer}`, e.location].filter(Boolean).join(" · ")}
+                  </span>
+                  {e.people.length > 0 && (
+                    <span className="small">
+                      Came:{" "}
+                      {e.people.map((pid, i) => {
+                        const p = db.people.find((x) => x.id === pid);
+                        return p ? (
+                          <span key={pid}>
+                            {i > 0 && ", "}
+                            <button className="linkbtn" onClick={() => openPerson(pid)}>
+                              {p.name}
+                            </button>
+                          </span>
+                        ) : null;
+                      })}
+                    </span>
+                  )}
+                  {e.sourceUrl && (
+                    <ExtLink href={e.sourceUrl} className="small">
+                      Event page
+                    </ExtLink>
+                  )}
+                </div>
+              ))}
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
