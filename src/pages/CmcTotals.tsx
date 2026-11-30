@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, useBridge, useToast } from "../lib/store";
+import DataUpload from "../components/DataUpload";
+import { Dialog } from "../components/ui";
 
 interface CmcRow {
   id: string;
@@ -31,12 +33,15 @@ export default function CmcTotals() {
   const [d, setD] = useState<CmcData | null>(null);
   const [sort, setSort] = useState<"activity" | "ties" | "roles" | "name">("activity");
   const [threshold, setThreshold] = useState<number | null>(null);
-
-  useEffect(() => {
+  const [editing, setEditing] = useState<CmcRow | null>(null);
+  const load = () =>
     api<CmcData>("/api/cmc").then((x) => {
       setD(x);
       setThreshold(x.threshold);
     });
+
+  useEffect(() => {
+    load();
   }, []);
   if (!d) return <div className="loading">Loading…</div>;
 
@@ -58,9 +63,12 @@ export default function CmcTotals() {
     <>
       <div className="page-head">
         <div>
-          <div className="eyebrow">CMC view · read-only</div>
+          <div className="eyebrow">CMC view</div>
           <h1>Where CBS demand meets NYC startups</h1>
-          <p>Which startups students are pursuing, where demand outruns posted roles, and which alumni are hearing from many students. Aggregates only: no student names, and the CMC never filters or ranks students.</p>
+          <p>
+            Which startups students are pursuing, where demand outruns posted roles, and which alumni are hearing from many students. Keep the companies, alumni and CBS events current from here.
+            Student data stays aggregate: no names, and the CMC never filters or ranks students.
+          </p>
         </div>
       </div>
       {asks.length > 0 && (
@@ -113,19 +121,25 @@ export default function CmcTotals() {
         <div className="panel" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           <h2 style={{ fontSize: 18 }}>Keeping the data current</h2>
           <p className="small muted">
-            Roles refresh weekly from each company's own job board. People data is the MVP seed from public LinkedIn pages; at launch the CMC replaces it with the official alumni and club lists in one
-            upload.
+            Roles refresh weekly from each company's own job board. People data is the MVP seed from public LinkedIn pages; the CMC replaces it with the official alumni and club lists using the
+            uploads below.
           </p>
-          {isTeam && (
-            <Link to="/team?tab=data" className="btn ghost sm" style={{ alignSelf: "flex-start" }}>
-              Upload or refresh data
-            </Link>
-          )}
           <p className="small muted">
             {d.studentsSetUp} {d.studentsSetUp === 1 ? "student has" : "students have"} set up Bridge. {d.noOutreach90} companies have had no outreach in 90 days.
           </p>
         </div>
       </div>
+
+      {isTeam && (
+        <div className="panel" style={{ display: "flex", flexDirection: "column", gap: 12, marginBottom: 20 }} id="update">
+          <h2 style={{ fontSize: 18 }}>Update Bridge data</h2>
+          <p className="small muted">
+            Download a table, edit it in Excel or Google Sheets (rename a company, add alumni from the official list, log an info session), and upload it back. Bridge checks every file and shows what
+            will change before anything is published.
+          </p>
+          <DataUpload onPublished={load} />
+        </div>
+      )}
 
       <div className="panel">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10, flexWrap: "wrap", marginBottom: 10 }}>
@@ -161,7 +175,17 @@ export default function CmcTotals() {
                     <Link to={`/companies/${r.id}`} style={{ color: "var(--ink)", fontWeight: 600 }}>
                       {r.name}
                     </Link>
-                    <div className="small muted">{r.stage ?? "Stage not reported"}</div>
+                    <div className="small muted">
+                      {r.stage ?? "Stage not reported"}
+                      {isTeam && (
+                        <>
+                          {" · "}
+                          <button className="linkbtn small" onClick={() => setEditing(r)}>
+                            Edit
+                          </button>
+                        </>
+                      )}
+                    </div>
                   </td>
                   <td className="num">{r.ties}</td>
                   <td className="num">{r.roles ?? "–"}</td>
@@ -178,7 +202,57 @@ export default function CmcTotals() {
           </table>
         </div>
       </div>
+      {editing && <EditCompany row={editing} onClose={() => setEditing(null)} onSaved={load} />}
     </>
+  );
+}
+
+function EditCompany({ row, onClose, onSaved }: { row: CmcRow; onClose: () => void; onSaved: () => void }) {
+  const { db, reload } = useBridge();
+  const toast = useToast();
+  const c = db.companies.find((x) => x.id === row.id);
+  const [name, setName] = useState(c?.name ?? row.name);
+  const [oneLiner, setOneLiner] = useState(c?.oneLiner ?? "");
+  const [stage, setStage] = useState(c?.stage ?? "");
+  const [careersUrl, setCareers] = useState(c?.careersUrl ?? "");
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await api(`/api/team/companies/${row.id}`, { method: "PUT", json: { name, oneLiner, stage, careersUrl } });
+    toast(`${name} updated`);
+    reload();
+    onSaved();
+    onClose();
+  };
+  return (
+    <Dialog title={`Edit ${row.name}`} onClose={onClose}>
+      <form onSubmit={save} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        <label className="field">
+          <span>Company name</span>
+          <input className="input" value={name} onChange={(e) => setName(e.target.value)} required />
+        </label>
+        <label className="field">
+          <span>One-line description</span>
+          <input className="input" value={oneLiner} onChange={(e) => setOneLiner(e.target.value)} />
+        </label>
+        <label className="field">
+          <span>Stage</span>
+          <input className="input" value={stage} onChange={(e) => setStage(e.target.value)} placeholder="Series C" />
+        </label>
+        <label className="field">
+          <span>Careers page</span>
+          <input className="input" value={careersUrl} onChange={(e) => setCareers(e.target.value)} placeholder="https://" />
+        </label>
+        <p className="small muted">For funding figures, alumni and events, download the table above, edit it and upload it, so every change keeps its source.</p>
+        <div className="acts">
+          <button type="button" className="btn ghost" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="submit" className="btn accent">
+            Save
+          </button>
+        </div>
+      </form>
+    </Dialog>
   );
 }
 

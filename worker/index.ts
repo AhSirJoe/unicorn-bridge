@@ -12,6 +12,7 @@ import { COLUMBIA_EMAIL, devCookie, identify, type Identity } from "./auth";
 import { importSpeakerCandidates } from "./events";
 import { refreshRoles } from "./roles";
 import { parseResume } from "./resume";
+import { csvOf, exportTables } from "./export";
 import type { Env } from "./env";
 
 type Ctx = { req: Request; env: Env; url: URL; who: Identity | null; params: Record<string, string>; exec: ExecutionContext };
@@ -464,7 +465,18 @@ on("PUT", "/api/team/settings", async ({ req, env }) => {
   return json({ busyThreshold: n });
 }, "team");
 
-/** Data upload: the CMC (or the team) replaces the collected data with new CSVs. dryRun shows what would change. */
+/** Download any table as CSV in the upload format (edit in Excel or Sheets, then upload). */
+on("GET", "/api/team/export/:table", async ({ env, params }) => {
+  const t = (await exportTables(env)) as Record<string, Row[]>;
+  const rows = t[params.table];
+  if (!rows) return err(404, "Unknown table");
+  return new Response(csvOf(rows), { headers: { "Content-Type": "text/csv", "Content-Disposition": `attachment; filename="${params.table}.csv"` } });
+}, "team");
+
+/**
+ * Data upload: the CMC (or the team) uploads any of the CSVs. Tables left out are kept as they are.
+ * Everything is checked against the data rules first; dryRun shows what would change.
+ */
 on("POST", "/api/team/import", async ({ req, env, who, url }) => {
   const form = await req.formData();
   const read = async (k: string): Promise<Row[] | undefined> => {
@@ -472,20 +484,47 @@ on("POST", "/api/team/import", async ({ req, env, who, url }) => {
     if (!f || typeof f === "string") return undefined;
     return parseCsv(await (f as unknown as File).text());
   };
-  const input = { Company: (await read("Company")) ?? [], Person: (await read("Person")) ?? [], Position: (await read("Position")) ?? [], Role: await read("Role"), Affiliation: await read("Affiliation") };
+  const current = await exportTables(env);
+  const uploaded = { Company: await read("Company"), Person: await read("Person"), Position: await read("Position"), Role: await read("Role"), Affiliation: await read("Affiliation"), Engagement: await read("Engagement") };
+  if (!Object.values(uploaded).some(Boolean)) return err(400, "Choose at least one CSV file");
+  const input = {
+    Company: uploaded.Company ?? current.Company,
+    Person: uploaded.Person ?? current.Person,
+    Position: uploaded.Position ?? current.Position,
+    Role: uploaded.Role,
+    Affiliation: uploaded.Affiliation ?? current.Affiliation,
+    Engagement: uploaded.Engagement ?? current.Engagement,
+  };
   const { bundle, report } = buildBundle(input);
-  const current = await env.DB.batch<Record<string, unknown>>([env.DB.prepare("SELECT id FROM company"), env.DB.prepare("SELECT id FROM person"), env.DB.prepare("SELECT id FROM position")]);
-  const ids = (i: number) => new Set(current[i].results.map((r: Record<string, unknown>) => String(r.id)));
-  const diff = (have: Set<string>, next: { id: string }[]) => ({
-    added: next.filter((x) => !have.has(x.id)).length,
-    kept: next.filter((x) => have.has(x.id)).length,
-    removed: [...have].filter((id) => !next.some((x) => x.id === id)).length,
+  const have = (rows: Row[], key: string) => new Set(rows.map((r) => r[key]));
+  const diff = (before: Set<string>, next: { id: string }[]) => ({
+    added: next.filter((x) => !before.has(x.id)).length,
+    kept: next.filter((x) => before.has(x.id)).length,
+    removed: [...before].filter((id) => !next.some((x) => x.id === id)).length,
   });
-  const changes = { companies: diff(ids(0), bundle.companies), people: diff(ids(1), bundle.people), positions: diff(ids(2), bundle.positions) };
-  if (!report.ok || url.searchParams.get("dryRun") === "1") return json({ report, changes, applied: false });
-  await env.DB.batch(bundleToSql(bundle).map((s) => env.DB.prepare(s)));
-  await env.DB.prepare("INSERT INTO import_run (id, by_email, at, summary) VALUES (?, ?, ?, ?)").bind(uid("imp"), who!.email, nowIso(), JSON.stringify({ counts: report.counts, changes })).run();
-  return json({ report, changes, applied: true });
+  const changes: Record<string, { added: number; kept: number; removed: number }> = {
+    companies: diff(have(current.Company, "company_id"), bundle.companies),
+    people: diff(have(current.Person, "person_id"), bundle.people),
+    positions: diff(have(current.Position, "position_id"), bundle.positions),
+  };
+  if (bundle.engagements) changes.cbs_events = diff(have(current.Engagement, "engagement_id"), bundle.engagements);
+  const files = Object.entries(uploaded).filter(([, v]) => v).map(([k]) => k);
+  if (!report.ok || url.searchParams.get("dryRun") === "1") return json({ report, changes, files, applied: false });
+  await env.DB.batch(bundleToSql(bundle, { replaceRoles: !!uploaded.Role }).map((q) => env.DB.prepare(q)));
+  await env.DB.prepare("INSERT INTO import_run (id, by_email, at, summary) VALUES (?, ?, ?, ?)").bind(uid("imp"), who!.email, nowIso(), JSON.stringify({ files, counts: report.counts, changes })).run();
+  return json({ report, changes, files, applied: true });
+}, "team");
+
+/** Quick edits from the CMC view: a company's name, description, stage, careers page. */
+on("PUT", "/api/team/companies/:id", async ({ req, env, params }) => {
+  const b = (await req.json()) as Record<string, string>;
+  const fields: [string, string][] = [["name", "name"], ["oneLiner", "one_liner"], ["stage", "stage"], ["careersUrl", "careers_page_url"], ["sector", "sector"]];
+  const sets = fields.filter(([k]) => typeof b[k] === "string");
+  if (!sets.length) return err(400, "Nothing to update");
+  await env.DB.prepare(`UPDATE company SET ${sets.map(([, col]) => `${col} = ?`).join(", ")}, last_verified = ? WHERE id = ?`)
+    .bind(...sets.map(([k]) => b[k].trim() || null), today(), params.id)
+    .run();
+  return json({ ok: true });
 }, "team");
 
 on("GET", "/api/team/interest/:companyId", async ({ env, params }) => {

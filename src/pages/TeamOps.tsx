@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { api, useBridge, useToast } from "../lib/store";
 import { fmtDate, relDays } from "../lib/compute";
 import type { Flag } from "../data/types";
+import DataUpload from "../components/DataUpload";
 
 type Tab = "data" | "speakers" | "flags" | "interest" | "metrics";
 
@@ -103,9 +104,6 @@ function DataTab({ o, reload }: { o: Overview; reload: () => void }) {
   const { reload: reloadApp } = useBridge();
   const toast = useToast();
   const [busy, setBusy] = useState<string | null>(null);
-  const [preview, setPreview] = useState<{ report: { ok: boolean; errors: string[]; warnings: string[]; counts: Record<string, number> }; changes: Record<string, { added: number; kept: number; removed: number }>; applied: boolean } | null>(null);
-  const files = useRef<Record<string, File>>({});
-  const [names, setNames] = useState<Record<string, string>>({});
   const f = o.freshness;
 
   const run = async (label: string, path: string) => {
@@ -120,24 +118,6 @@ function DataTab({ o, reload }: { o: Overview; reload: () => void }) {
     }
     setBusy(null);
   };
-  const upload = async (dryRun: boolean) => {
-    const form = new FormData();
-    for (const [k, file] of Object.entries(files.current)) form.set(k, file);
-    setBusy(dryRun ? "Checking" : "Publishing");
-    try {
-      const r = await api<NonNullable<typeof preview>>(`/api/team/import${dryRun ? "?dryRun=1" : ""}`, { method: "POST", body: form });
-      setPreview(r);
-      if (r.applied) {
-        toast("New data published.");
-        reload();
-        reloadApp();
-      }
-    } catch (e) {
-      toast((e as Error).message);
-    }
-    setBusy(null);
-  };
-
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
       <div className="tiles">
@@ -181,68 +161,8 @@ function DataTab({ o, reload }: { o: Overview; reload: () => void }) {
       </div>
 
       <div className="panel" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-        <h2 style={{ fontSize: 18 }}>Upload data (CMC or team)</h2>
-        <p className="small muted">
-          Replace the companies and people with new CSVs in the seed format (Company, Person, Position, and optionally Role and Affiliation). Bridge checks every file against the data rules first and shows
-          what would change. Student activity, flags and removals are kept, and anyone who asked to be removed stays hidden.
-        </p>
-        <div className="uploads">
-          {["Company", "Person", "Position", "Role", "Affiliation"].map((k) => (
-            <label key={k} className="drop small">
-              <b>{k}.csv</b>
-              <span className="muted">{names[k] ?? (k === "Role" || k === "Affiliation" ? "optional" : "required")}</span>
-              <input
-                type="file"
-                accept=".csv,text/csv"
-                hidden
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (!file) return;
-                  files.current[k] = file;
-                  setNames((n) => ({ ...n, [k]: file.name }));
-                  setPreview(null);
-                }}
-              />
-            </label>
-          ))}
-        </div>
-        <div style={{ display: "flex", gap: 8 }}>
-          <button className="btn" disabled={!!busy || !names.Company || !names.Person || !names.Position} onClick={() => upload(true)}>
-            {busy === "Checking" ? "Checking…" : "Check files"}
-          </button>
-          {preview?.report.ok && !preview.applied && (
-            <button className="btn accent" disabled={!!busy} onClick={() => upload(false)}>
-              {busy === "Publishing" ? "Publishing…" : "Publish these changes"}
-            </button>
-          )}
-        </div>
-        {preview && (
-          <div className={`callout${preview.report.ok ? "" : " crit"}`}>
-            {preview.report.ok ? (
-              <>
-                <b>{preview.applied ? "Published." : "Files pass every check."}</b>{" "}
-                {Object.entries(preview.changes)
-                  .map(([t, c]) => `${t}: ${c.added} new, ${c.kept} updated, ${c.removed} removed`)
-                  .join(" · ")}
-                . {preview.report.counts.shown_on_cards} people would show on cards.
-              </>
-            ) : (
-              <>
-                <b>Not published. Fix these first:</b>
-                <ul>
-                  {preview.report.errors.slice(0, 12).map((e) => (
-                    <li key={e}>{e}</li>
-                  ))}
-                </ul>
-              </>
-            )}
-            {preview.report.warnings.map((w) => (
-              <div key={w} className="small muted">
-                {w}
-              </div>
-            ))}
-          </div>
-        )}
+        <h2 style={{ fontSize: 18 }}>Update data</h2>
+        <DataUpload onPublished={reload} />
         {o.imports.length > 0 && <p className="small muted">Last upload {relDays(o.imports[0].at)} by {o.imports[0].by_email}.</p>}
       </div>
     </div>

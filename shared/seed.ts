@@ -228,6 +228,7 @@ export function buildBundle(input: SeedInput): { bundle: SeedBundle; report: Imp
     if (show && person?.cbs_program && HIDDEN_PROGRAM.test(person.cbs_program))
       errors.push(`Position ${x.position_id}: ${person.name} is "${person.cbs_program}" and can't have show_on_card = yes`);
     const peer = /^current cbs student/i.test(x.relationship);
+    const speaker = /^speaker at a cbs event/i.test(x.relationship);
     positions.push({
       id: x.position_id,
       person_id: x.person_id,
@@ -236,7 +237,7 @@ export function buildBundle(input: SeedInput): { bundle: SeedBundle; report: Imp
       relationship: x.relationship,
       current: current ? 1 : 0,
       show_on_card: show ? 1 : 0,
-      card_kind: !current ? "hidden" : show ? "cbs" : peer ? "peer" : "hidden",
+      card_kind: !current ? "hidden" : show ? "cbs" : peer ? "peer" : speaker ? "speaker" : "hidden",
       source_url: x.source_url,
       last_verified: x.last_verified,
     });
@@ -297,6 +298,14 @@ export function buildBundle(input: SeedInput): { bundle: SeedBundle; report: Imp
       source_url: str(a.source_url),
       status,
     });
+  }
+
+  // A speaker shows only while one of their speaker ties is approved.
+  for (const x of positions) {
+    if (x.relationship && /^speaker at a cbs event/i.test(x.relationship)) {
+      const approved = affiliations.some((a) => a.person_id === x.person_id && a.status === "approved");
+      x.card_kind = x.current && approved ? "speaker" : "hidden";
+    }
   }
 
   const roles: RoleRec[] = [];
