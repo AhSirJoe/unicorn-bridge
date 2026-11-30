@@ -1,22 +1,16 @@
 /*
- * Data model for Project Bridge, following BRD Section 6 ("Detailed Data").
- * Fourteen tables: User, Profile, Company, Role, Person, Position, Affiliation,
- * Club_Helper, Function_Helper, Employer_Helper, Saved, Interaction,
- * Interest_List and Flag. Computed values (Tie Strength, CMC Totals, role
- * status, momentum) live in src/lib/compute.ts.
+ * Data model for Project Bridge (BRD Section 6, adapted to the MVP seed data v3).
+ * Collected data comes from the API (/api/data); the database is Cloudflare D1.
+ * Computed values (tie strength, role status, momentum, patterns) live in src/lib/compute.ts.
  */
 
 export type ISODate = string; // "2026-11-23"
 export type ISOTime = string; // full ISO timestamp
 
-/* ---------- Helper (dropdown) tables ---------- */
-export interface FunctionHelper {
-  id: string;
-  name: string;
-}
 export interface ClubHelper {
-  id: string;
+  id: string; // the club's code in the CBS events calendar (e.g. TECH, FINTECH)
   name: string;
+  short?: string;
 }
 export interface EmployerHelper {
   id: string;
@@ -25,102 +19,127 @@ export interface EmployerHelper {
 }
 
 /* ---------- People who use Bridge ---------- */
-export type UserRole = "Student" | "Product team" | "CMC viewer";
 export interface User {
   id: string;
-  email: string; // Columbia address only
+  email: string;
   firstName: string;
   lastName: string;
-  role: UserRole;
   createdAt: ISOTime;
 }
 
-/** What matters most to the student; sets the directory's default sort. */
-export type Priority = "warmth" | "fit" | "funding" | "momentum";
+export type JobType = "Full-time" | "Internship" | "Part-time";
 
 export interface Profile {
-  id: string;
   userId: string;
-  priority: Priority; // set-up question "What matters most?" (added in v2.1)
   program: string; // "MBA", "EMBA", "MS"
   classYear: string; // "2027"
-  targetFunctions: string[]; // Function_Helper ids
+  targetFunctions: string[]; // function ids (shared/functions.ts)
+  jobTypes: JobType[];
+  sectors: string[];
   needsVisa: boolean;
-  clubs: string[]; // Club_Helper ids
-  pastEmployers: string[]; // Employer_Helper ids
+  clubs: string[]; // club codes
+  pastEmployers: string[]; // employer names, including internships
   background: string; // used only to draft messages; never shown to employers
+  peerOptIn: boolean; // classmates can see where I've worked and ask me
 }
 
 /* ---------- Collected from public sources ---------- */
-export type Stage = "Seed" | "Series A" | "Series B" | "Series C" | "Series D+";
 export interface Company {
   id: string;
   name: string;
   oneLiner: string;
-  sector: string;
   hq: string;
-  headcountBand: string;
-  stage: Stage;
-  lastRoundName: string;
-  totalRaised: number; // USD millions
-  lastRoundSize: number; // USD millions
-  priorRoundSize: number | null; // USD millions, null if unknown
-  lastRoundDate: ISODate;
-  lastValuation: number | null; // USD millions, post-money at the last round; null if undisclosed
-  headcountGrowth6m: number | null; // percent change in headcount over 6 months, from monthly snapshots
-  investors: string;
-  hiringAreas: string[]; // Function_Helper ids
-  careersUrl: string;
-  sourceUrl: string; // funding source (Crunchbase)
+  sector: string;
+  stage: string | null; // as reported ("Series E", "Venture"); null when not reported
+  lastRoundSize: number | null; // USD millions
+  lastRoundDate: string | null; // "2026-10" or "2026-Q1"
+  priorRoundSize: number | null;
+  totalRaised: number | null;
+  investors: string | null;
+  valuationB: number | null; // reported, USD billions
+  priorValuationB: number | null;
+  priorValuationDate: string | null;
+  sourceUrl: string;
+  dataSource: string;
   lastVerified: ISODate;
+  linkedinUrl: string | null;
+  cbsLookup: string; // "done" | "no LinkedIn page matched"
+  cbsPeopleFound: number | null; // people LinkedIn lists with CBS on their profile (before our checks)
+  ats: string | null;
+  careersUrl: string | null;
+  openRolesTotal: number | null;
+  openNycBusinessRoles: number | null;
+  atsChecked: string | null;
+  rolesRefreshedAt: string | null;
 }
 
-export type JobType = "Full-time" | "Internship" | "Part-time";
 export type VisaStated = "Yes" | "No" | "Not stated";
 export interface Role {
   id: string;
   companyId: string;
   titleAsPosted: string;
-  functionId: string; // mapped from title + description, so a role is found whatever it is called
+  functionId: string | null;
   jobType: JobType;
-  visaStated: VisaStated;
+  seniority: string | null;
+  location: string;
   payStated: string; // "" when the posting states no pay
+  payEvidence: string | null;
+  visaStated: VisaStated;
+  visaEvidence: string | null;
   postingUrl: string;
+  postedDate: ISODate | null;
+  source: string;
   firstSeen: ISODate;
   lastVerified: ISODate;
-  closed: boolean;
 }
 
 export interface Person {
   id: string;
   name: string;
-  linkedinUrl: string; // public profile link only
-  cbsClassYear: string; // "MBA '19"; "" if not an alum
-  pastEmployers: string[]; // Employer_Helper ids
+  linkedinUrl: string | null;
+  headline: string | null;
+  cbsProgram: string | null;
+  cbsClassYear: string | null;
+  profileChecked: boolean;
+  currentTitle: string | null;
+  startMonth: string | null; // "2026-07"
+  location: string | null;
+  pastEmployers: string[];
+  functionId: string | null;
+  source: string;
   sourceUrl: string;
   lastVerified: ISODate;
-  optedOut: boolean;
 }
 
+export type CardKind = "cbs" | "peer" | "speaker";
 export interface Position {
   id: string;
   personId: string;
   companyId: string;
   title: string;
-  current: boolean;
+  relationship: string;
+  kind: CardKind;
   sourceUrl: string;
   lastVerified: ISODate;
 }
 
-export type AffiliationType = "Campus speaker" | "Club event speaker";
 export interface Affiliation {
   id: string;
   personId: string;
-  type: AffiliationType;
-  clubId: string | null; // null for a campus speaker
+  type: "Campus speaker" | "Club event speaker";
+  club: string | null;
   eventName: string;
-  eventDate: ISODate;
-  sourceUrl: string;
+  eventDate: string | null;
+  sourceUrl: string | null;
+}
+
+/** A classmate who opted in to be found by where they've worked. */
+export interface Peer {
+  userId: string;
+  name: string;
+  program: string | null;
+  classYear: string | null;
+  employers: string[];
 }
 
 /* ---------- Created by students ---------- */
@@ -128,7 +147,6 @@ export const PIPELINE_STAGES = ["Saved", "Reached out", "In conversation", "Coff
 export type PipelineStage = (typeof PIPELINE_STAGES)[number];
 export interface Saved {
   id: string;
-  userId: string;
   companyId: string;
   stage: PipelineStage;
   dateSaved: ISOTime;
@@ -141,7 +159,7 @@ export interface Interaction {
   id: string;
   userId: string;
   personId: string;
-  companyId: string; // stored, since the person may change jobs
+  companyId: string;
   type: InteractionType;
   capturedVia: "Mark as sent button" | "Logged manually";
   date: ISOTime;
@@ -151,9 +169,8 @@ export interface Interaction {
 
 export interface InterestEntry {
   id: string;
-  userId: string;
   companyId: string;
-  resumeName: string; // file uploaded when joining; the only student data that can reach an employer
+  resumeName: string;
   resumeSize: number;
   consentToShare: boolean;
   joined: ISOTime;
@@ -167,7 +184,7 @@ export interface Flag {
   userId: string;
   targetType: FlagTarget;
   targetId: string;
-  field: string; // "Removal request" marks a listed person asking to be removed
+  field: string;
   note: string;
   status: FlagStatus;
   created: ISOTime;

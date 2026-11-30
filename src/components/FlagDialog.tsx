@@ -5,9 +5,9 @@ import { Dialog } from "./ui";
 import { peopleAt } from "../lib/compute";
 
 const FIELDS: Record<FlagTarget, string[]> = {
-  Company: ["Funding or round", "Headcount", "Description", "Hiring areas", "Location", "Something else"],
+  Company: ["Funding or round", "Valuation", "Description", "Stage", "Careers page", "Something else"],
   Role: ["Role is closed or filled", "Title", "Job type", "Visa terms", "Pay", "Posting link", "Something else"],
-  Person: ["No longer works here", "Title", "CBS affiliation", "LinkedIn link", "Something else"],
+  Person: ["No longer works here", "Title", "CBS affiliation", "Location", "LinkedIn link", "Something else"],
 };
 
 /** Requirement 11: flag wrong information on a company, role or person card. Reviewed weekly by the product team. */
@@ -15,7 +15,7 @@ export default function FlagDialog({ companyId, initial, onClose }: { companyId:
   const { db, addFlag } = useBridge();
   const toast = useToast();
   const company = db.companies.find((c) => c.id === companyId)!;
-  const roles = db.roles.filter((r) => r.companyId === companyId && !r.closed);
+  const roles = db.roles.filter((r) => r.companyId === companyId);
   const people = peopleAt(companyId, db);
   const [target, setTarget] = useState(initial ? `${initial.type}:${initial.id}` : `Company:${companyId}`);
   const type = target.split(":")[0] as FlagTarget;
@@ -58,7 +58,7 @@ export default function FlagDialog({ companyId, initial, onClose }: { companyId:
               <optgroup label="A person">
                 {people.map(({ person, position }) => (
                   <option key={person.id} value={`Person:${person.id}`}>
-                    {person.name}, {position.title}
+                    {person.name}, {person.currentTitle || position.title}
                   </option>
                 ))}
               </optgroup>

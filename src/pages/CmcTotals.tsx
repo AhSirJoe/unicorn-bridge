@@ -1,32 +1,58 @@
-import { useBridge } from "../lib/store";
-import { cbsTieCount, daysSince, liveRoles, thisWeekRange } from "../lib/compute";
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { api, useBridge, useToast } from "../lib/store";
 
-/** CMC view: read-only aggregates for the payer. No student names, and no filtering or ranking of students. */
+interface CmcRow {
+  id: string;
+  name: string;
+  stage: string | null;
+  roles: number | null;
+  saves: number;
+  interest: number;
+  messages7: number;
+  replies30: number;
+  last_outreach: string | null;
+  ties: number;
+}
+interface CmcData {
+  threshold: number;
+  companies: number;
+  companiesWithTies: number;
+  busyContacts: number;
+  studentsSetUp: number;
+  noOutreach90: number;
+  rows: CmcRow[];
+}
+
+/** CMC view: read-only aggregates. No student names, and the CMC never filters or ranks students. */
 export default function CmcTotals() {
-  const { db } = useBridge();
-  const { start, end } = thisWeekRange();
-  const sentThisWeek = (companyId: string) =>
-    db.interactions.filter((i) => i.companyId === companyId && i.type === "Message sent" && new Date(i.date) >= start && new Date(i.date) < end).length;
-  const lastOutreach = (companyId: string) => {
-    const ds = db.interactions.filter((i) => i.companyId === companyId).map((i) => i.date).sort();
-    return ds.length ? daysSince(ds[ds.length - 1]) : null;
+  const { isTeam } = useBridge();
+  const toast = useToast();
+  const [d, setD] = useState<CmcData | null>(null);
+  const [sort, setSort] = useState<"activity" | "ties" | "roles" | "name">("activity");
+  const [threshold, setThreshold] = useState<number | null>(null);
+
+  useEffect(() => {
+    api<CmcData>("/api/cmc").then((x) => {
+      setD(x);
+      setThreshold(x.threshold);
+    });
+  }, []);
+  if (!d) return <div className="loading">Loading…</div>;
+
+  const rows = [...d.rows].sort((a, b) =>
+    sort === "ties" ? b.ties - a.ties : sort === "roles" ? (b.roles ?? 0) - (a.roles ?? 0) : sort === "name" ? a.name.localeCompare(b.name) : b.messages7 + b.saves + b.interest - (a.messages7 + a.saves + a.interest) || b.ties - a.ties
+  );
+  const messages = d.rows.reduce((n, r) => n + r.messages7, 0);
+  const interest = d.rows.reduce((n, r) => n + r.interest, 0);
+  const asks = d.rows.filter((r) => r.interest >= 2 && r.interest > (r.roles ?? 0));
+
+  const saveThreshold = async () => {
+    if (threshold === null) return;
+    const r = await api<{ busyThreshold: number }>("/api/team/settings", { method: "PUT", json: { busyThreshold: threshold } });
+    setThreshold(r.busyThreshold);
+    toast(`Contacts are tagged "busy" after ${r.busyThreshold} CBS messages in 7 days.`);
   };
-  const rows = db.companies
-    .map((c) => ({
-      c,
-      ties: cbsTieCount(c.id, db),
-      savers: new Set(db.saved.filter((s) => s.companyId === c.id).map((s) => s.userId)).size,
-      list: db.interest.filter((e) => e.companyId === c.id && !e.removed).length,
-      roles: liveRoles(c.id, db.roles).length,
-      week: sentThisWeek(c.id),
-      last: lastOutreach(c.id),
-    }))
-    .sort((a, b) => a.c.name.localeCompare(b.c.name));
-  const withTie = rows.filter((r) => r.ties > 0).length;
-  const quiet = rows.filter((r) => r.last === null || r.last > 90);
-  const maxWeek = Math.max(1, ...rows.map((r) => r.week));
-  // B2: more students on the interest list than open business roles is the CMC's opening to ask.
-  const asks = rows.filter((r) => r.list >= 2 && r.list > r.roles).sort((a, b) => b.list - b.roles - (a.list - a.roles));
 
   return (
     <>
@@ -34,110 +60,122 @@ export default function CmcTotals() {
         <div>
           <div className="eyebrow">CMC view · read-only</div>
           <h1>Where CBS demand meets NYC startups</h1>
-          <p>
-            What the CMC sees: which startups students are pursuing, how many have joined each interest list, and where demand outruns posted roles. Aggregates only. No student names, and the CMC never filters or ranks students.
-          </p>
+          <p>Which startups students are pursuing, where demand outruns posted roles, and which alumni are hearing from many students. Aggregates only: no student names, and the CMC never filters or ranks students.</p>
         </div>
       </div>
       {asks.length > 0 && (
         <div className="banner" style={{ background: "var(--warm-soft)", color: "var(--warm)" }}>
-          <b>Where to ask a startup to post a role or host a coffee chat:</b> {asks.map((r) => `${r.c.name} (${r.list} students, ${r.roles} ${r.roles === 1 ? "role" : "roles"})`).join(", ")}.
+          <b>Where to ask a startup to post a role or host a coffee chat:</b> {asks.map((r) => `${r.name} (${r.interest} students, ${r.roles ?? 0} roles)`).join(", ")}.
         </div>
       )}
       <div className="tiles">
         <div className="tile">
           <div className="n">
-            {withTie} <span style={{ fontSize: 18, color: "var(--muted)" }}>of {rows.length}</span>
+            {d.companiesWithTies} <span style={{ fontSize: 18, color: "var(--muted)" }}>of {d.companies}</span>
           </div>
-          <div className="l">companies with at least one CBS tie</div>
+          <div className="l">companies with at least one CBS person or speaker</div>
         </div>
         <div className="tile">
-          <div className="n">{rows.reduce((s, r) => s + r.week, 0)}</div>
-          <div className="l">messages students sent this week</div>
+          <div className="n">{messages}</div>
+          <div className="l">messages students marked sent in the last 7 days</div>
         </div>
         <div className="tile">
-          <div className="n">{rows.reduce((s, r) => s + r.list, 0)}</div>
+          <div className="n">{interest}</div>
           <div className="l">interest-list sign-ups across companies</div>
         </div>
-        <div className={`tile${quiet.length ? " alert" : ""}`}>
-          <div className="n">{quiet.length}</div>
-          <div className="l">companies with no outreach in 90 days</div>
+        <div className={`tile${d.busyContacts ? " alert" : ""}`}>
+          <div className="n">{d.busyContacts}</div>
+          <div className="l">contacts past the weekly limit (tagged "busy")</div>
         </div>
       </div>
 
-      <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-        <div className="panel">
-          <h2 style={{ fontSize: 18, marginBottom: 10 }}>By company</h2>
-          <div className="tablewrap">
-            <table className="t">
-              <thead>
-                <tr>
-                  <th>Company</th>
-                  <th className="num">CBS ties</th>
-                  <th className="num">Students who saved</th>
-                  <th className="num">Interest list</th>
-                  <th className="num">Open roles</th>
-                  <th>Demand vs supply</th>
-                  <th className="num">Messages this week</th>
-                  <th className="num">Last outreach</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => (
-                  <tr key={r.c.id}>
-                    <td>
-                      <b>{r.c.name}</b>
-                      <div className="small muted">{r.c.stage}</div>
-                    </td>
-                    <td className="num">{r.ties}</td>
-                    <td className="num">{r.savers}</td>
-                    <td className="num">{r.list}</td>
-                    <td className="num">{r.roles}</td>
-                    <td>
-                      <Demand list={r.list} roles={r.roles} />
-                    </td>
-                    <td className="num">{r.week}</td>
-                    <td className="num" style={r.last === null || r.last > 90 ? { color: "var(--crit)" } : undefined}>
-                      {r.last === null ? "Never" : r.last === 0 ? "Today" : `${r.last} d ago`}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-        <div className="grid2">
-          <div className="panel">
-            <h2 style={{ fontSize: 18, marginBottom: 12 }}>Messages sent this week</h2>
-            <div className="bars">
-              {[...rows]
-                .filter((r) => r.week > 0)
-                .sort((a, b) => b.week - a.week)
-                .map((r) => (
-                  <div className="barrow" key={r.c.id}>
-                    <span>{r.c.name}</span>
-                    <span>
-                      <i style={{ width: `${Math.max(4, (r.week / maxWeek) * 100)}%` }} />
-                    </span>
-                    <span>{r.week}</span>
-                  </div>
-                ))}
-            </div>
-          </div>
-          <div className="panel">
-            <h2 style={{ fontSize: 18, marginBottom: 8 }}>No outreach in 90 days</h2>
-            {quiet.length ? (
-              <ul style={{ margin: 0, paddingLeft: 18, display: "flex", flexDirection: "column", gap: 4 }}>
-                {quiet.map((r) => (
-                  <li key={r.c.id}>
-                    <b>{r.c.name}</b> <span className="small muted">· {r.ties ? `${r.ties} CBS ties, none used` : "no CBS ties on record"}</span>
-                  </li>
-                ))}
-              </ul>
+      <div className="grid2" style={{ marginBottom: 20 }}>
+        <div className="panel" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          <h2 style={{ fontSize: 18 }}>Protecting alumni time</h2>
+          <p className="small muted">
+            When a contact hears from this many CBS students in 7 days, students see a soft "Busy this week" tag and a nudge toward the interest list. It's a suggestion, never a block, so access stays
+            equal.
+          </p>
+          <div className="row" style={{ alignItems: "center" }}>
+            <label className="small" htmlFor="thr" style={{ fontWeight: 600 }}>
+              Weekly messages before "busy"
+            </label>
+            <input id="thr" type="number" min={1} max={50} className="input" style={{ width: 90 }} value={threshold ?? ""} onChange={(e) => setThreshold(Number(e.target.value))} disabled={!isTeam} />
+            {isTeam ? (
+              <button className="btn sm" onClick={saveThreshold}>
+                Save
+              </button>
             ) : (
-              <p className="small muted">Every company has had outreach in the last 90 days.</p>
+              <span className="small muted">Set by the CMC</span>
             )}
           </div>
+        </div>
+        <div className="panel" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          <h2 style={{ fontSize: 18 }}>Keeping the data current</h2>
+          <p className="small muted">
+            Roles refresh weekly from each company's own job board. People data is the MVP seed from public LinkedIn pages; at launch the CMC replaces it with the official alumni and club lists in one
+            upload.
+          </p>
+          {isTeam && (
+            <Link to="/team?tab=data" className="btn ghost sm" style={{ alignSelf: "flex-start" }}>
+              Upload or refresh data
+            </Link>
+          )}
+          <p className="small muted">
+            {d.studentsSetUp} {d.studentsSetUp === 1 ? "student has" : "students have"} set up Bridge. {d.noOutreach90} companies have had no outreach in 90 days.
+          </p>
+        </div>
+      </div>
+
+      <div className="panel">
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10, flexWrap: "wrap", marginBottom: 10 }}>
+          <h2 style={{ fontSize: 18 }}>By company</h2>
+          <label className="sortlbl">
+            <span className="small muted">Sort</span>
+            <select className="select" value={sort} onChange={(e) => setSort(e.target.value as typeof sort)}>
+              <option value="activity">Most student activity</option>
+              <option value="ties">Most CBS people</option>
+              <option value="roles">Most NYC business roles</option>
+              <option value="name">A to Z</option>
+            </select>
+          </label>
+        </div>
+        <div className="tablewrap">
+          <table className="t">
+            <thead>
+              <tr>
+                <th>Company</th>
+                <th className="num">CBS people</th>
+                <th className="num">NYC roles</th>
+                <th className="num">Saved by</th>
+                <th className="num">Interest list</th>
+                <th>Demand vs supply</th>
+                <th className="num">Messages (7 days)</th>
+                <th className="num">Replies (30 days)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.id}>
+                  <td>
+                    <Link to={`/companies/${r.id}`} style={{ color: "var(--ink)", fontWeight: 600 }}>
+                      {r.name}
+                    </Link>
+                    <div className="small muted">{r.stage ?? "Stage not reported"}</div>
+                  </td>
+                  <td className="num">{r.ties}</td>
+                  <td className="num">{r.roles ?? "–"}</td>
+                  <td className="num">{r.saves}</td>
+                  <td className="num">{r.interest}</td>
+                  <td>
+                    <Demand list={r.interest} roles={r.roles ?? 0} />
+                  </td>
+                  <td className="num">{r.messages7}</td>
+                  <td className="num">{r.replies30}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       </div>
     </>

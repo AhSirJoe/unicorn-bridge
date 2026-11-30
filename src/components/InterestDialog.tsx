@@ -1,23 +1,31 @@
 import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useBridge } from "../lib/store";
+import { useBridge, useToast } from "../lib/store";
 import { Dialog, Icon } from "./ui";
 
 /** Requirement 10: join a company's CBS interest list with a resume. Any student can join, with no screening. */
 export default function InterestDialog({ companyId, onClose }: { companyId: string; onClose: () => void }) {
   const { db, joinInterest } = useBridge();
+  const toast = useToast();
   const nav = useNavigate();
+  const [busy, setBusy] = useState(false);
   const company = db.companies.find((c) => c.id === companyId)!;
-  const [file, setFile] = useState<{ name: string; size: number } | null>(null);
+  const [file, setFile] = useState<File | null>(null);
   const [consent, setConsent] = useState(false);
   const input = useRef<HTMLInputElement>(null);
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!file || !consent) return;
-    joinInterest(companyId, file);
-    onClose();
-    nav(`/companies/${companyId}/interest`);
+    setBusy(true);
+    try {
+      await joinInterest(companyId, file);
+      onClose();
+      nav(`/companies/${companyId}/interest`);
+    } catch (err) {
+      toast((err as Error).message);
+      setBusy(false);
+    }
   };
 
   return (
@@ -53,7 +61,7 @@ export default function InterestDialog({ companyId, onClose }: { companyId: stri
             hidden
             onChange={(e) => {
               const f = e.target.files?.[0];
-              if (f) setFile({ name: f.name, size: f.size });
+              if (f) setFile(f);
             }}
           />
         </div>
@@ -63,13 +71,13 @@ export default function InterestDialog({ companyId, onClose }: { companyId: stri
             CBS may share my resume with {company.name}. <span className="muted">This resume is the only student data that can reach an employer.</span>
           </span>
         </label>
-        <p className="small muted">Prototype: only the file name is kept, in this browser. Nothing is uploaded.</p>
+        <p className="small muted">Stored privately. Only the Bridge team can open it, and only to share it with {company.name}.</p>
         <div className="acts">
           <button type="button" className="btn ghost" onClick={onClose}>
             Cancel
           </button>
-          <button type="submit" className="btn accent" disabled={!file || !consent}>
-            Add me to the list
+          <button type="submit" className="btn accent" disabled={!file || !consent || busy}>
+            {busy ? "Uploading…" : "Add me to the list"}
           </button>
         </div>
       </form>

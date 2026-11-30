@@ -1,14 +1,32 @@
+import { useState } from "react";
 import type { Company } from "../data/types";
 import { initials, TIE_RULE, type PersonCardData } from "../lib/compute";
 
+export interface PeerNode {
+  key: string;
+  name: string;
+  title: string;
+  personId?: string; // set when the classmate is a listed person (opens the drawer)
+}
 export interface NetGroup {
   c: Company;
   cards: PersonCardData[];
+  peers: PeerNode[];
+  roles: number; // live roles in the student's functions
 }
 
+const RING = { Strong: 0.46, Warm: 0.6, Light: 0.72 } as const;
+const HUES = [212, 168, 262, 24, 330, 190, 140, 45];
+const hueOf = (name: string) => {
+  let h = 0;
+  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return HUES[h % HUES.length];
+};
+
 /**
- * Radial network: you in the center, CBS people on the inner ring (colored by tie strength),
- * companies on the outer ring. People sit on two alternating radii so neighbors never overlap.
+ * Radial network: you in the center; CBS people placed on rings by tie strength (strong closest);
+ * the companies they open on the outer ring. Hover a company or person to light up the path.
+ * Company size shows live roles in your functions (a fact, not a score).
  */
 export function NetSvg({
   groups,
@@ -25,22 +43,16 @@ export function NetSvg({
   onPerson: (id: string) => void;
   compact?: boolean;
 }) {
+  const [hover, setHover] = useState<string | null>(null);
+  const focus = hover ?? selected ?? null;
   const N = Math.max(groups.length, 1);
-  const W = 1000, H = compact ? 640 : 860;
-  const cx = W / 2, cy = H / 2;
-  const scale = compact ? 0.72 : 1;
-  const rA = 190 * scale, rB = 245 * scale, r2 = 330 * scale;
-  const spread = Math.min(0.16, (2 * Math.PI) / N / 4.4);
-  const pos = new Map<string, { x: number; y: number }>();
-  let k = 0;
-  groups.forEach((g, i) => {
-    const a = -Math.PI / 2 + (2 * Math.PI * i) / N;
-    g.cards.forEach((p, j) => {
-      const pa = a + (j - (g.cards.length - 1) / 2) * (compact ? Math.min(spread * 1.6, 0.22) : spread);
-      const r = k++ % 2 === 0 ? rA : rB;
-      pos.set(g.c.id + p.person.id, { x: cx + r * Math.cos(pa), y: cy + r * Math.sin(pa) });
-    });
-  });
+  const W = 1000,
+    H = compact ? 680 : 900;
+  const cx = W / 2,
+    cy = H / 2;
+  const R = (compact ? 300 : 400) * 1;
+  const rCo = R * 0.92;
+  const slice = (2 * Math.PI) / N;
   const key = (e: React.KeyboardEvent, fn: () => void) => {
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
@@ -48,84 +60,153 @@ export function NetSvg({
     }
   };
 
+  const layout = groups.map((g, i) => {
+    const a = -Math.PI / 2 + slice * i;
+    const nodes = [
+      ...g.cards.map((p) => ({ kind: "person" as const, p, label: p.tie.label as keyof typeof RING | "None" })),
+      ...g.peers.map((p) => ({ kind: "peer" as const, peer: p, label: "Warm" as const })),
+    ];
+    const spread = Math.min(slice * 0.78, 0.5);
+    const placed = nodes.map((n, j) => {
+      const t = nodes.length === 1 ? 0 : j / (nodes.length - 1) - 0.5;
+      const ang = a + t * spread;
+      const ring = n.kind === "peer" ? 0.66 : RING[n.label === "None" ? "Light" : n.label];
+      const r = R * ring + (j % 2 ? 14 : -8);
+      return { ...n, x: cx + r * Math.cos(ang), y: cy + r * Math.sin(ang) };
+    });
+    return { g, a, sx: cx + rCo * Math.cos(a), sy: cy + rCo * Math.sin(a), placed };
+  });
+
   return (
-    <svg className="net" viewBox={`0 0 ${W} ${H}`} role="group" aria-label="Network map of your CBS paths into NYC startups">
-      <circle className="ring" cx={cx} cy={cy} r={(rA + rB) / 2} />
-      <circle className="ring" cx={cx} cy={cy} r={r2} />
-      {groups.map((g, i) => {
-        const a = -Math.PI / 2 + (2 * Math.PI * i) / N;
-        const sx = cx + r2 * Math.cos(a), sy = cy + r2 * Math.sin(a);
-        const dim = selected && selected !== g.c.id ? " dim" : "";
+    <svg className={`net${compact ? " compact" : ""}`} viewBox={`0 0 ${W} ${H}`} role="group" aria-label="Network map of your CBS paths into NYC startups">
+      <defs>
+        <radialGradient id="netglow" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.28" />
+          <stop offset="100%" stopColor="var(--accent)" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      <circle cx={cx} cy={cy} r={R * 0.42} fill="url(#netglow)" />
+      {(["Strong", "Warm", "Light"] as const).map((l) => (
+        <g key={l}>
+          <circle className="ring" cx={cx} cy={cy} r={R * RING[l]} />
+          {!compact && (
+            <text className="ringlbl" x={cx} y={cy - R * RING[l] - 6} textAnchor="middle">
+              {l}
+            </text>
+          )}
+        </g>
+      ))}
+
+      {/* Edges first, so nodes sit on top */}
+      {layout.map(({ g, sx, sy, placed }, gi) => {
+        const dim = focus && focus !== g.c.id && !placed.some((n) => n.kind === "person" && n.p.person.id === focus) ? " dim" : "";
+        const lit = focus && !dim ? " lit" : "";
         return (
-          <g key={g.c.id}>
-            {g.cards.map((p) => {
-              const { x, y } = pos.get(g.c.id + p.person.id)!;
+          <g key={g.c.id} style={{ animationDelay: `${gi * 40}ms` }} className="edges">
+            {placed.map((n) => {
+              const cls = n.kind === "peer" ? "peer" : n.label.toLowerCase();
+              const id = n.kind === "peer" ? n.peer.key : n.p.person.id;
               return (
-                <g key={p.person.id}>
-                  <line className={p.tie.label.toLowerCase() + dim} x1={cx} y1={cy} x2={x} y2={y} />
-                  <line className={"ps" + dim} x1={x} y1={y} x2={sx} y2={sy} />
+                <g key={id}>
+                  <path className={`e ${cls}${dim}${lit}`} d={`M${cx},${cy} Q${(cx + n.x) / 2 + (n.y - cy) * 0.08},${(cy + n.y) / 2 - (n.x - cx) * 0.08} ${n.x},${n.y}`} />
+                  <line className={`ps${dim}${lit}`} x1={n.x} y1={n.y} x2={sx} y2={sy} />
                 </g>
               );
             })}
           </g>
         );
       })}
-      {groups.map((g, i) => {
-        const a = -Math.PI / 2 + (2 * Math.PI * i) / N;
-        const co = Math.cos(a), si = Math.sin(a);
-        const sx = cx + r2 * co, sy = cy + r2 * si;
-        const dim = selected && selected !== g.c.id ? " dim" : "";
-        const anchor = co > 0.3 ? "start" : co < -0.3 ? "end" : "middle";
-        const nudge = anchor !== "middle" && Math.abs(si) > 0.7 ? (anchor === "start" ? 16 : -16) : 0;
-        const lx = cx + (r2 + 32) * co + nudge, ly = cy + (r2 + 32) * si + (anchor === "middle" ? (si < 0 ? -12 : 10) : 0);
-        const paths = g.cards.length;
+
+      {layout.map(({ g, a, sx, sy, placed }) => {
+        const co = Math.cos(a),
+          si = Math.sin(a);
+        const dim = focus && focus !== g.c.id && !placed.some((n) => n.kind === "person" && n.p.person.id === focus) ? " dim" : "";
+        const anchor = co > 0.25 ? "start" : co < -0.25 ? "end" : "middle";
+        const size = 18 + Math.min(14, g.roles * 1.2);
+        const lx = sx + (size + 10) * co,
+          ly = sy + (size + 10) * si + (anchor === "middle" ? (si < 0 ? -10 : 16) : 4);
+        const hue = hueOf(g.c.name);
+        const paths = placed.length;
         return (
           <g key={g.c.id}>
-            {g.cards.map((p) => {
-              const { x, y } = pos.get(g.c.id + p.person.id)!;
-              return (
+            {placed.map((n) =>
+              n.kind === "peer" ? (
                 <g
-                  key={p.person.id}
-                  className={`n p ${p.tie.label.toLowerCase()}${dim}`}
+                  key={n.peer.key}
+                  className={`n p peer${dim}`}
                   tabIndex={0}
                   role="button"
-                  aria-label={`${p.person.name}, ${p.position.title} at ${g.c.name}, ${p.tie.label} tie`}
-                  onClick={() => onPerson(p.person.id)}
-                  onKeyDown={(e) => key(e, () => onPerson(p.person.id))}
+                  aria-label={`${n.peer.name}, classmate, ${n.peer.title}`}
+                  onClick={() => n.peer.personId && onPerson(n.peer.personId)}
+                  onKeyDown={(e) => key(e, () => n.peer.personId && onPerson(n.peer.personId))}
+                  onMouseEnter={() => setHover(g.c.id)}
+                  onMouseLeave={() => setHover(null)}
                 >
-                  <title>{`${p.person.name}, ${p.position.title}. ${p.tie.label} tie.`}</title>
-                  <circle cx={x} cy={y} r={13} />
-                  <text x={x} y={y + 3.8}>
-                    {initials(p.person.name)}
+                  <title>{`${n.peer.name}, classmate. ${n.peer.title}.`}</title>
+                  <rect x={n.x - 11} y={n.y - 11} width={22} height={22} rx={4} transform={`rotate(45 ${n.x} ${n.y})`} />
+                  <text x={n.x} y={n.y + 3.6}>
+                    {initials(n.peer.name)}
                   </text>
                 </g>
-              );
-            })}
+              ) : (
+                <g
+                  key={n.p.person.id}
+                  className={`n p ${n.label.toLowerCase()}${dim}`}
+                  tabIndex={0}
+                  role="button"
+                  aria-label={`${n.p.person.name} at ${g.c.name}, ${n.label} tie`}
+                  onClick={() => onPerson(n.p.person.id)}
+                  onKeyDown={(e) => key(e, () => onPerson(n.p.person.id))}
+                  onMouseEnter={() => setHover(n.p.person.id)}
+                  onMouseLeave={() => setHover(null)}
+                >
+                  <title>{`${n.p.person.name}, ${n.p.person.currentTitle || n.p.position.title}. ${n.p.tie.reasons[0]?.text ?? ""}`}</title>
+                  <circle cx={n.x} cy={n.y} r={compact ? 14 : 13} />
+                  <text x={n.x} y={n.y + 3.8}>
+                    {initials(n.p.person.name)}
+                  </text>
+                  {!compact && hover === n.p.person.id && (
+                    <g className="tip">
+                      <rect x={n.x - 110} y={n.y - 52} width={220} height={34} rx={8} />
+                      <text x={n.x} y={n.y - 31} textAnchor="middle">
+                        {n.p.person.name.length > 26 ? n.p.person.name.slice(0, 25) + "…" : n.p.person.name}
+                      </text>
+                    </g>
+                  )}
+                </g>
+              )
+            )}
             <g
               className={`n s${savedIds.has(g.c.id) ? " saved" : ""}${selected === g.c.id ? " on" : ""}${dim}`}
               tabIndex={0}
               role="button"
-              aria-label={`${g.c.name}, ${paths} ${paths === 1 ? "path" : "paths"}`}
+              aria-label={`${g.c.name}, ${paths} ${paths === 1 ? "path" : "paths"}, ${g.roles} roles in your functions`}
               onClick={() => onCompany?.(g.c.id)}
               onKeyDown={(e) => key(e, () => onCompany?.(g.c.id))}
+              onMouseEnter={() => setHover(g.c.id)}
+              onMouseLeave={() => setHover(null)}
             >
-              <circle cx={sx} cy={sy} r={22} style={paths ? undefined : { fill: "var(--surface)", stroke: "var(--line-2)", strokeDasharray: "4 4" }} />
-              <text className="ini" x={sx} y={sy + 4} style={paths ? undefined : { fill: "var(--muted)" }}>
-                {g.c.name.slice(0, 2).toUpperCase()}
+              <circle cx={sx} cy={sy} r={size} style={{ fill: `hsl(${hue} 55% 20%)`, stroke: `hsl(${hue} 70% 62%)` }} />
+              <text className="ini" x={sx} y={sy + 4} style={{ fill: `hsl(${hue} 85% 84%)` }}>
+                {g.c.name.replace(/[^A-Za-z0-9]/g, "").slice(0, 2).toUpperCase()}
               </text>
               <text className="lbl" textAnchor={anchor} x={lx} y={ly}>
                 {g.c.name}
               </text>
-              <text className="sub" textAnchor={anchor} x={lx} y={ly + 16}>
-                {g.c.stage} · {paths ? `${paths} ${paths === 1 ? "path" : "paths"}` : "no path yet"}
-              </text>
+              {!compact && (
+                <text className="sub" textAnchor={anchor} x={lx} y={ly + 15}>
+                  {paths} {paths === 1 ? "path" : "paths"}
+                  {g.roles ? ` · ${g.roles} ${g.roles === 1 ? "role" : "roles"} for you` : ""}
+                </text>
+              )}
             </g>
           </g>
         );
       })}
       <g className="you">
-        <circle cx={cx} cy={cy} r={36} />
-        <text x={cx} y={cy + 5}>
+        <circle className="pulse" cx={cx} cy={cy} r={40} />
+        <circle cx={cx} cy={cy} r={38} />
+        <text x={cx} y={cy + 6}>
           You
         </text>
       </g>
@@ -133,7 +214,7 @@ export function NetSvg({
   );
 }
 
-/** The same tie definition used on company pages and in the drawer (X2). */
+/** The same tie definition used on company pages and in the drawer. */
 export function TieLegend({ showNodes = true }: { showNodes?: boolean }) {
   const cls = ["l3", "l2", "l1"];
   return (
@@ -149,12 +230,12 @@ export function TieLegend({ showNodes = true }: { showNodes?: boolean }) {
       {showNodes && (
         <>
           <div>
-            <i className="cs" />
-            In your pipeline
+            <i className="cp" />
+            Classmate who worked there
           </div>
           <div>
-            <i className="cn" />
-            Not saved yet
+            <i className="cs" />
+            Company in your pipeline (bigger = more roles for you)
           </div>
         </>
       )}

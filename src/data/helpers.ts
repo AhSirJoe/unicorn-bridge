@@ -1,61 +1,87 @@
-import type { ClubHelper, EmployerHelper, FunctionHelper } from "./types";
+import type { ClubHelper, EmployerHelper } from "./types";
+export { FUNCTIONS, fnName, fnShort, fnDef } from "../../shared/functions";
 
-/* Function_Helper: the six business functions from BRD requirement 2b. */
-export const FUNCTIONS: FunctionHelper[] = [
-  { id: "product", name: "Product" },
-  { id: "strategy-ops", name: "Strategy & Operations" },
-  { id: "growth", name: "Growth" },
-  { id: "chief-of-staff", name: "Chief of Staff" },
-  { id: "gtm", name: "Go-to-market" },
-  { id: "bizdev", name: "Business Development" },
-];
-
-/* Club_Helper: CBS clubs a student can pick at set-up. */
+/* Clubs a student can pick at set-up. Ids are the club codes used in CBS's public events
+   calendar, so "spoke at a club you're in" matches events exactly. Names as the clubs use them. */
 export const CLUBS: ClubHelper[] = [
-  { id: "tech", name: "Technology Business Group (Tech Club)" },
-  { id: "fintech", name: "Fintech Club" },
-  { id: "ai", name: "AI Club" },
-  { id: "healthcare", name: "Healthcare Industry Association" },
-  { id: "green", name: "Green Business Club" },
-  { id: "rlg", name: "Retail & Luxury Goods Club" },
-  { id: "media", name: "Media Management Association" },
-  { id: "marketing", name: "Marketing Association" },
-  { id: "vc", name: "Venture Capital Club" },
-  { id: "pe", name: "Private Equity Club" },
-  { id: "realestate", name: "Real Estate Association" },
-  { id: "mca", name: "Management Consulting Association" },
-  { id: "entrepreneurship", name: "Entrepreneurship Club" },
-  { id: "aba", name: "Asian Business Association" },
-  { id: "bbsa", name: "Black Business Student Association" },
-  { id: "hba", name: "Hispanic Business Association" },
-  { id: "cwib", name: "Columbia Women in Business" },
-  { id: "outdoors", name: "Outdoors Club" },
-  { id: "wellness", name: "Health & Wellness Club" },
-  { id: "sbcp", name: "Small Business Consulting Program" },
+  { id: "TECH", name: "Tech Club" },
+  { id: "AIC", name: "AI Club" },
+  { id: "FINTECH", name: "FinTech & Blockchain Club" },
+  { id: "PMC", name: "Product Marketing Club" },
+  { id: "MAC", name: "Marketing Association (MAC)", short: "MAC" },
+  { id: "MMA", name: "Media Management Association (MMA)", short: "MMA" },
+  { id: "CEO", name: "Columbia Entrepreneurs Organization (CEO)", short: "Columbia Entrepreneurs Organization" },
+  { id: "VCC", name: "Venture Capital Club" },
+  { id: "PEC", name: "Private Equity Club" },
+  { id: "CETA", name: "Entrepreneurship Through Acquisition Club" },
+  { id: "MCA", name: "Management Consulting Association" },
+  { id: "GREEN", name: "Green Business Club" },
+  { id: "ENERGY", name: "Energy & Infrastructure Club" },
+  { id: "HCIA", name: "Health Care Industry Association" },
+  { id: "HWC", name: "Health & Wellness Club" },
+  { id: "RLGC", name: "Retail & Luxury Goods Club (RLG)", short: "RLG Club" },
+  { id: "REA", name: "Real Estate Association" },
+  { id: "HTA", name: "Hospitality & Travel Association" },
+  { id: "ESPORTS", name: "Gaming & ESports Club" },
+  { id: "FBC", name: "Family Business Club" },
+  { id: "SBCP", name: "Small Business Consulting Program" },
+  { id: "CWIB", name: "Columbia Women in Business (CWiB)", short: "CWiB" },
+  { id: "BBSA", name: "Black Business Student Association" },
+  { id: "HBA", name: "Hispanic Business Association" },
+  { id: "ABA", name: "Asian Business Association" },
+  { id: "ABC", name: "Africa Business Club" },
+  { id: "LABA", name: "Latin American Business Association" },
+  { id: "KOREAN", name: "Korean Business Association" },
+  { id: "GCS", name: "Greater China Society" },
+  { id: "MENA", name: "MENA Club" },
+  { id: "TBC", name: "Brazil Club" },
+  { id: "ITALIAN", name: "Italian Club" },
+  { id: "EUROPEAN", name: "European Society" },
+  { id: "HELLENIC", name: "Hellenic Business Society" },
 ];
-
-export const CLUB_SHORT: Record<string, string> = {
-  tech: "Tech Club",
-  healthcare: "Healthcare Industry Association",
+/** Events that are CBS-wide rather than a club's (conferences, centers). */
+export const CAMPUS_EVENTS: Record<string, string> = {
+  ALLEYCON: "AlleyCon",
+  DFI: "Digital Future Initiative",
+  TAMERCENTER: "Tamer Institute",
+  "AC-RELATION": "CBS Alumni Relations",
+  WDEM: "Deming Center",
 };
 
-/* Employer_Helper: shared by students and people, so a shared past employer is found
-   even when one says "McKinsey" and the other "McKinsey & Company". */
+export const clubName = (id: string) => CLUBS.find((c) => c.id === id)?.name ?? CAMPUS_EVENTS[id] ?? id;
+export const clubShort = (id: string) => {
+  const c = CLUBS.find((x) => x.id === id);
+  return c?.short ?? c?.name ?? CAMPUS_EVENTS[id] ?? id;
+};
+
+/* Sectors a student can follow (set-up). Matched against Company.sector. */
+export const SECTORS: { id: string; name: string; match: RegExp }[] = [
+  { id: "ai", name: "AI", match: /\bai\b/i },
+  { id: "fintech", name: "Fintech & crypto", match: /fintech|crypto|payments|banking|wealth|insur/i },
+  { id: "health", name: "Health tech", match: /health|bio|care/i },
+  { id: "enterprise", name: "Enterprise & dev tools", match: /enterprise|developer|cyber|saas|infrastructure|data/i },
+  { id: "consumer", name: "Consumer & marketplaces", match: /consumer|marketplace|retail|food|travel|media/i },
+  { id: "climate", name: "Climate & energy", match: /climate|energy/i },
+  { id: "proptech", name: "Real estate & proptech", match: /prop|real estate|housing/i },
+];
+
+/* Employer_Helper: shared by students and people, so "EY" and "EY-Parthenon" match. */
 export const EMPLOYERS: EmployerHelper[] = [
   { id: "mckinsey", name: "McKinsey & Company", aliases: ["McKinsey", "McK", "McKinsey and Company"] },
   { id: "bcg", name: "Boston Consulting Group", aliases: ["BCG", "The Boston Consulting Group"] },
   { id: "bain", name: "Bain & Company", aliases: ["Bain", "Bain and Company"] },
   { id: "deloitte", name: "Deloitte", aliases: ["Deloitte Consulting", "Monitor Deloitte"] },
   { id: "accenture", name: "Accenture", aliases: ["Accenture Strategy"] },
-  { id: "ey", name: "EY", aliases: ["Ernst & Young", "EY-Parthenon", "Ernst and Young"] },
+  { id: "ey", name: "EY-Parthenon", aliases: ["EY", "Ernst & Young", "EY Parthenon", "EYP", "Ernst and Young", "Parthenon"] },
   { id: "pwc", name: "PwC", aliases: ["PricewaterhouseCoopers", "Strategy&", "Strategy and"] },
   { id: "kearney", name: "Kearney", aliases: ["A.T. Kearney", "AT Kearney"] },
   { id: "oliverwyman", name: "Oliver Wyman", aliases: [] },
   { id: "goldman", name: "Goldman Sachs", aliases: ["GS", "Goldman"] },
-  { id: "jpm", name: "J.P. Morgan", aliases: ["JPMorgan", "JP Morgan", "JPM", "JPMorgan Chase", "Chase"] },
+  { id: "jpm", name: "J.P. Morgan", aliases: ["JPMorgan", "JP Morgan", "JPM", "JPMorgan Chase", "JPMorganChase", "Chase"] },
   { id: "morganstanley", name: "Morgan Stanley", aliases: ["MS"] },
   { id: "citi", name: "Citi", aliases: ["Citigroup", "Citibank"] },
-  { id: "bofa", name: "Bank of America", aliases: ["BofA", "BofA Securities", "Merrill Lynch"] },
+  { id: "bofa", name: "Bank of America", aliases: ["BofA", "BofA Securities", "Merrill Lynch", "BAML"] },
+  { id: "cowen", name: "Cowen", aliases: ["TD Cowen"] },
   { id: "evercore", name: "Evercore", aliases: [] },
   { id: "lazard", name: "Lazard", aliases: [] },
   { id: "blackrock", name: "BlackRock", aliases: [] },
@@ -66,9 +92,15 @@ export const EMPLOYERS: EmployerHelper[] = [
   { id: "microsoft", name: "Microsoft", aliases: [] },
   { id: "apple", name: "Apple", aliases: [] },
   { id: "salesforce", name: "Salesforce", aliases: [] },
+  { id: "databricks", name: "Databricks", aliases: [] },
+  { id: "elevenlabs", name: "ElevenLabs", aliases: ["Eleven Labs"] },
   { id: "uber", name: "Uber", aliases: [] },
   { id: "stripe", name: "Stripe", aliases: [] },
+  { id: "circle", name: "Circle", aliases: ["Circle Internet Financial"] },
   { id: "bloomberg", name: "Bloomberg", aliases: ["Bloomberg LP"] },
+  { id: "kira", name: "Kira Systems", aliases: ["Kira"] },
+  { id: "draftwise", name: "DraftWise", aliases: [] },
+  { id: "cooley", name: "Cooley", aliases: ["Cooley LLP"] },
   { id: "pg", name: "Procter & Gamble", aliases: ["P&G", "Procter and Gamble"] },
   { id: "unilever", name: "Unilever", aliases: [] },
   { id: "loreal", name: "L'Oréal", aliases: ["L'Oreal", "Loreal"] },
@@ -77,32 +109,35 @@ export const EMPLOYERS: EmployerHelper[] = [
   { id: "jnj", name: "Johnson & Johnson", aliases: ["J&J", "Johnson and Johnson"] },
   { id: "tfa", name: "Teach For America", aliases: ["TFA"] },
   { id: "usarmy", name: "U.S. Army", aliases: ["US Army", "Army"] },
-  { id: "usnavy", name: "U.S. Navy", aliases: ["US Navy", "Navy"] },
-  { id: "nyc-gov", name: "City of New York", aliases: ["NYC government", "NYC Mayor's Office"] },
 ];
 
-export const fnName = (id: string) => FUNCTIONS.find((f) => f.id === id)?.name ?? id;
-export const clubName = (id: string) => CLUBS.find((c) => c.id === id)?.name ?? id;
-export const clubShort = (id: string) => CLUB_SHORT[id] ?? clubName(id);
+/** One key per employer, so different spellings compare equal. */
+export function employerKey(name: string): string {
+  const q = name.trim().toLowerCase();
+  const hit = EMPLOYERS.find((e) => e.name.toLowerCase() === q || e.aliases.some((a) => a.toLowerCase() === q));
+  return hit ? hit.id : q.replace(/[,.]|\b(inc|llc|llp|ltd|corp|co)\b/g, "").replace(/\s+/g, " ").trim();
+}
+export const employerDisplay = (name: string) => EMPLOYERS.find((e) => e.id === employerKey(name))?.name ?? name.trim();
+export function matchEmployer(input: string): EmployerHelper | undefined {
+  const k = employerKey(input);
+  return EMPLOYERS.find((e) => e.id === k);
+}
 
-/** Find employers named in free text (pasted resume or background), matching names and aliases. */
-export function employersInText(text: string, list: EmployerHelper[]): string[] {
+/** Employers named in free text (pasted resume or background), matching names and aliases. */
+export function employersInText(text: string, extra: string[] = []): string[] {
   if (!text.trim()) return [];
   const found: string[] = [];
-  for (const e of list) {
-    const names = [e.name, ...e.aliases].filter((n) => n.length >= 3 || /[&.]/.test(n));
+  const candidates: { name: string; spellings: string[] }[] = [
+    ...EMPLOYERS.map((e) => ({ name: e.name, spellings: [e.name, ...e.aliases] })),
+    ...extra.map((n) => ({ name: n, spellings: [n] })),
+  ];
+  for (const e of candidates) {
+    const names = e.spellings.filter((n) => n.length >= 3 || /[&.]/.test(n));
     const hit = names.some((n) => {
       const escaped = n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
       return new RegExp(`(^|[^A-Za-z])${escaped}([^A-Za-z]|$)`, n === n.toUpperCase() ? "" : "i").test(text);
     });
-    if (hit) found.push(e.id);
+    if (hit && !found.some((f) => employerKey(f) === employerKey(e.name))) found.push(e.name);
   }
   return found;
-}
-
-/** Match a typed employer name to a helper entry by name or alias. */
-export function matchEmployer(input: string, list: EmployerHelper[]): EmployerHelper | undefined {
-  const q = input.trim().toLowerCase();
-  if (!q) return undefined;
-  return list.find((e) => e.name.toLowerCase() === q || e.aliases.some((a) => a.toLowerCase() === q));
 }

@@ -1,150 +1,130 @@
 /*
- * Computed values from BRD Section 6. Nothing here uses AI and nothing ranks students.
- *  - Role status: Live if verified in the last 14 days, Unverified if not, Closed once gone.
- *  - Company roll-ups: job types and visa stated, from live roles only.
- *  - Momentum facts: months since last round, step-up vs prior round. Facts only, no score.
- *  - CBS Ties: people with a current position who are CBS alumni or campus speakers
- *    (the same count for every student).
- *  - Tie Strength: CBS link (alum 2, speaker 1) + shared ground (shared past employer 2,
- *    spoke at a club the student is in 1). Strong 3–4, Warm 2, Light 1; 0 is hidden.
- *    Equal scores are ordered by fewer messages in the last 7 days.
+ * Computed values. Nothing here uses AI and nothing ranks students or scores companies.
+ *  - Role status: Live if verified in the last 14 days, Unverified if not (closed roles never reach the app).
+ *  - Momentum: months since the last round, step-up vs the prior round, valuation change. Facts only.
+ *  - Tie strength (orders people cards for one student, never shown to anyone else):
+ *      CBS link: CBS-affiliated 2, CBS speaker 1
+ *      Shared ground (max 2): shared past employer 2, spoke at a club you're in 1, works in a function you target 1
+ *      Strong 3–4, Warm 2, Light 1. Equal scores: shared club, then employer, then function, then CBS, then speaker.
+ *  - Who appears was decided by the data (show_on_card), not here.
  */
-import type {
-  Affiliation,
-  Company,
-  Interaction,
-  Person,
-  Position,
-  Profile,
-  Role,
-  VisaStated,
-} from "../data/types";
-import { clubShort, EMPLOYERS } from "../data/helpers";
+import type { Affiliation, Company, Peer, Person, Position, Profile, Role, VisaStated } from "../data/types";
+import type { Db } from "./store";
+import { clubShort, employerDisplay, employerKey, fnName } from "../data/helpers";
 
 export const DAY = 86_400_000;
 export const UNVERIFIED_AFTER_DAYS = 14;
-export const CONTACT_LOAD_NUDGE = 5;
 
 export const daysSince = (iso: string, now = new Date()) =>
   Math.floor((now.getTime() - new Date(iso.length === 10 ? iso + "T12:00:00" : iso).getTime()) / DAY);
 
 /* ---------- Roles ---------- */
-export type RoleStatus = "Live" | "Unverified" | "Closed";
-export function roleStatus(r: Role, now = new Date()): RoleStatus {
-  if (r.closed) return "Closed";
-  return daysSince(r.lastVerified, now) <= UNVERIFIED_AFTER_DAYS ? "Live" : "Unverified";
-}
-
-/* ---------- Company roll-ups ---------- */
-export function liveRoles(companyId: string, roles: Role[]) {
-  return roles.filter((r) => r.companyId === companyId && roleStatus(r) === "Live");
-}
-export function openRoles(companyId: string, roles: Role[]) {
-  return roles.filter((r) => r.companyId === companyId && roleStatus(r) !== "Closed");
-}
-export function jobTypes(companyId: string, roles: Role[]) {
-  return [...new Set(liveRoles(companyId, roles).map((r) => r.jobType))];
-}
+export type RoleStatus = "Live" | "Unverified";
+export const roleStatus = (r: Role, now = new Date()): RoleStatus => (daysSince(r.lastVerified, now) <= UNVERIFIED_AFTER_DAYS ? "Live" : "Unverified");
+export const rolesAt = (companyId: string, roles: Role[]) => roles.filter((r) => r.companyId === companyId);
+export const liveRoles = (companyId: string, roles: Role[]) => rolesAt(companyId, roles).filter((r) => roleStatus(r) === "Live");
+export const jobTypes = (companyId: string, roles: Role[]) => [...new Set(liveRoles(companyId, roles).map((r) => r.jobType))];
 export function visaRollup(companyId: string, roles: Role[]): VisaStated {
   const live = liveRoles(companyId, roles);
   if (live.some((r) => r.visaStated === "Yes")) return "Yes";
   if (live.some((r) => r.visaStated === "No")) return "No";
   return "Not stated";
 }
-export function functionsHired(c: Company, roles: Role[]) {
-  return [...new Set([...c.hiringAreas, ...liveRoles(c.id, roles).map((r) => r.functionId)])];
-}
+export const functionsHired = (companyId: string, roles: Role[]) => {
+  const counts = new Map<string, number>();
+  for (const r of liveRoles(companyId, roles)) if (r.functionId) counts.set(r.functionId, (counts.get(r.functionId) ?? 0) + 1);
+  return [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([f]) => f);
+};
+export const postedWithin = (r: Role, days: number, now = new Date()) => daysSince(r.postedDate ?? r.firstSeen, now) <= days;
+export const newRoles30d = (companyId: string, roles: Role[]) => rolesAt(companyId, roles).filter((r) => postedWithin(r, 30)).length;
 
-/* ---------- Funding (Q1, Q2) ---------- */
+/* ---------- Funding and momentum (facts only) ---------- */
 export const FUNDING_BANDS = [
-  { id: "50", label: "$50M+ raised", min: 50 },
-  { id: "150", label: "$150M+ raised", min: 150 },
+  { id: "100", label: "$100M+ raised", min: 100 },
   { id: "500", label: "$500M+ raised", min: 500 },
+  { id: "1000", label: "$1B+ raised", min: 1000 },
 ] as const;
-export const UNICORN = 1000; // valuation in USD millions
 
-/** New business roles first seen in the last 30 days (Q3). */
-export function newRoles30d(companyId: string, roles: Role[], now = new Date()) {
-  return roles.filter((r) => r.companyId === companyId && !r.closed && daysSince(r.firstSeen, now) <= 30).length;
+/** "2026-10" → Oct 2026; "2026-Q1" → Q1 2026. */
+export function roundDateLabel(d: string | null) {
+  if (!d) return "";
+  const q = d.match(/^(\d{4})-Q([1-4])$/);
+  if (q) return `Q${q[2]} ${q[1]}`;
+  const m = d.match(/^(\d{4})-(\d{2})/);
+  if (!m) return d;
+  return new Date(Number(m[1]), Number(m[2]) - 1, 15).toLocaleDateString("en-US", { month: "short", year: "numeric" });
 }
-
-/* ---------- Momentum ---------- */
-export function monthsSinceRound(c: Company, now = new Date()) {
-  const d = new Date(c.lastRoundDate + "T12:00:00");
-  let m = (now.getFullYear() - d.getFullYear()) * 12 + (now.getMonth() - d.getMonth());
-  if (now.getDate() < d.getDate()) m -= 1;
-  return Math.max(0, m);
+/** Midpoint date of a round date, for sorting and month math. */
+export function roundDateValue(d: string | null): Date | null {
+  if (!d) return null;
+  const q = d.match(/^(\d{4})-Q([1-4])$/);
+  if (q) return new Date(Number(q[1]), (Number(q[2]) - 1) * 3 + 1, 15);
+  const m = d.match(/^(\d{4})-(\d{2})/);
+  return m ? new Date(Number(m[1]), Number(m[2]) - 1, 15) : null;
 }
+export function monthsSinceRound(c: Company, now = new Date()): number | null {
+  const d = roundDateValue(c.lastRoundDate);
+  if (!d) return null;
+  return Math.max(0, (now.getFullYear() - d.getFullYear()) * 12 + (now.getMonth() - d.getMonth()));
+}
+/** Last round ÷ prior round, only when both are known and different (blank means unknown, not 1.0). */
 export function stepUp(c: Company): number | null {
-  if (!c.priorRoundSize) return null;
+  if (!c.lastRoundSize || !c.priorRoundSize || c.lastRoundSize === c.priorRoundSize) return null;
   return c.lastRoundSize / c.priorRoundSize;
+}
+export function valuationChange(c: Company) {
+  if (!c.valuationB || !c.priorValuationB) return null;
+  return { from: c.priorValuationB, to: c.valuationB, since: c.priorValuationDate, ratio: c.valuationB / c.priorValuationB };
 }
 
 /* ---------- People ---------- */
-export interface Db {
-  people: Person[];
-  positions: Position[];
-  affiliations: Affiliation[];
-  interactions: Interaction[];
+export interface CardPerson {
+  person: Person;
+  position: Position;
 }
-
-export function currentPosition(personId: string, positions: Position[]) {
-  return positions.find((p) => p.personId === personId && p.current);
+export function peopleAt(companyId: string, db: Pick<Db, "people" | "positions">, kinds: Position["kind"][] = ["cbs", "speaker"]): CardPerson[] {
+  const out: CardPerson[] = [];
+  for (const position of db.positions) {
+    if (position.companyId !== companyId || !kinds.includes(position.kind)) continue;
+    const person = db.people.find((p) => p.id === position.personId);
+    if (person) out.push({ person, position });
+  }
+  return out;
 }
-export function peopleAt(companyId: string, db: Db) {
-  return db.positions
-    .filter((p) => p.companyId === companyId && p.current)
-    .map((pos) => ({ person: db.people.find((x) => x.id === pos.personId)!, position: pos }))
-    .filter((x) => x.person && !x.person.optedOut);
-}
-export const isAlum = (p: Person) => !!p.cbsClassYear;
 export const affsOf = (personId: string, affs: Affiliation[]) => affs.filter((a) => a.personId === personId);
 
-/** People with a current position here who are CBS alumni or campus/club speakers. Same for every student. */
-export function cbsTieCount(companyId: string, db: Db) {
-  return peopleAt(companyId, db).filter(({ person }) => isAlum(person) || affsOf(person.id, db.affiliations).length > 0).length;
+/** People with a CBS tie here (CBS-affiliated or CBS speakers). The same count for every student. */
+export const cbsTieCount = (companyId: string, db: Pick<Db, "people" | "positions">) => peopleAt(companyId, db).length;
+
+const PROGRAM_SHORT: [RegExp, string][] = [
+  [/jd\/mba/i, "JD/MBA"],
+  [/executive mba/i, "EMBA"],
+  [/exchange/i, "exchange"],
+  [/current student/i, "MBA"],
+  [/mba/i, "MBA"],
+];
+/** "CBS MBA '26" when the program and class year were checked, otherwise just "CBS". */
+export function cbsLabel(p: Person): string {
+  if (!p.cbsProgram || !p.cbsClassYear) return "CBS";
+  const prog = PROGRAM_SHORT.find(([re]) => re.test(p.cbsProgram!))?.[1];
+  return prog ? `CBS ${prog} '${p.cbsClassYear.slice(-2)}` : "CBS";
+}
+export const isVerifiedCbs = (p: Person) => !!(p.cbsProgram && p.cbsClassYear);
+export const displayTitle = (p: Person, pos: Position) => p.currentTitle || pos.title || p.headline || "";
+export const isAwayFromNyc = (p: Person) => !!p.location && !/new york|nyc|brooklyn/i.test(p.location);
+
+/** Classmates who opted in and worked or interned at this company. */
+export function peersAt(company: Company, peers: Peer[]): Peer[] {
+  const k = employerKey(company.name);
+  return peers.filter((p) => p.employers.some((e) => employerKey(e) === k));
 }
 
-/**
- * "Likely to respond" and "Busy this week" tags (L1). Tags only, never a percentage.
- * Likely: at least 5 logged messages, at least 30% answered, and a reply in the last 30 days.
- * Busy: 5+ CBS messages this week; it replaces "Likely" so responsive people aren't overloaded.
- */
-export const LIKELY_MIN_MESSAGES = 5;
-export function responsiveness(personId: string, interactions: Interaction[], now = new Date()) {
-  const mine = interactions.filter((i) => i.personId === personId);
-  const sent = mine.filter((i) => i.type === "Message sent").length;
-  const replies = mine.filter((i) => i.type === "Reply");
-  const lastReply = replies.map((i) => i.date).sort().pop();
-  const busy = messagesLast7(personId, interactions, now) >= CONTACT_LOAD_NUDGE;
-  const likely = !busy && sent >= LIKELY_MIN_MESSAGES && replies.length / sent >= 0.3 && !!lastReply && now.getTime() - new Date(lastReply).getTime() <= 30 * DAY;
-  return { busy, likely, sent };
-}
-
-export function messagesLast7(personId: string, interactions: Interaction[], now = new Date()) {
-  return interactions.filter((i) => i.personId === personId && i.type === "Message sent" && now.getTime() - new Date(i.date).getTime() < 7 * DAY).length;
-}
-
-/** The single definition of tie strength, shown in the same words wherever ties appear (X1, X2). */
-export const TIE_RULE = {
-  summary:
-    "Tie strength adds two things: how the person connects to CBS (alum 2 points, campus or club speaker 1) and what you share (a past employer 2, a club they spoke at that you're in 1).",
-  levels: [
-    { label: "Strong", points: "3–4 points", example: "a CBS alum from your past employer or one who spoke at your club, or a speaker from your past employer" },
-    { label: "Warm", points: "2 points", example: "a CBS alum, or a speaker at a club you're in" },
-    { label: "Light", points: "1 point", example: "a campus or club speaker with nothing else in common" },
-  ],
-  order: "People are ordered by tie strength. At equal strength, the person fewer CBS students messaged this week comes first.",
-} as const;
-
-export type TieKind = "club" | "employer" | "alum" | "speaker";
+/* ---------- Tie strength ---------- */
+export type TieKind = "club" | "employer" | "function" | "cbs" | "speaker";
 export interface TieReason {
   kind: TieKind;
   text: string;
-  /** false for context that doesn't relate to the student (e.g. an alum's talk at a club you're not in) */
-  relevant: boolean;
 }
-const article = (w: string) => (/^[AEIOU]/i.test(w) ? "an" : "a");
 export interface Tie {
   cbsLink: 0 | 1 | 2;
   sharedGround: 0 | 1 | 2;
@@ -153,92 +133,122 @@ export interface Tie {
   reasons: TieReason[];
   primary: TieKind | null;
   sharedEmployers: string[];
-  sharedClubs: { clubId: string; event: string; date: string }[];
-  otherEvents: { event: string; date: string }[];
-  sameProgram: boolean;
+  sharedClubs: Affiliation[];
+  sameFunction: boolean;
+  events: Affiliation[];
 }
+const KIND_ORDER: TieKind[] = ["club", "employer", "function", "cbs", "speaker"];
+export const monthYear = (iso: string | null) => {
+  if (!iso) return "";
+  const d = new Date(iso.length === 7 ? iso + "-15T12:00:00" : iso.length === 10 ? iso + "T12:00:00" : iso);
+  return d.toLocaleDateString("en-US", { month: "short", year: "numeric" });
+};
 
-const KIND_ORDER: TieKind[] = ["club", "employer", "alum", "speaker"];
-const employerName = (id: string) => EMPLOYERS.find((e) => e.id === id)?.name ?? id;
-const monthYear = (iso: string) => new Date(iso + "T12:00:00").toLocaleDateString("en-US", { month: "short", year: "numeric" });
-
-export function tieFor(person: Person, profile: Profile | null, affiliations: Affiliation[], employerNames?: (id: string) => string): Tie {
-  const affs = affsOf(person.id, affiliations);
-  const alum = isAlum(person);
-  const cbsLink: 0 | 1 | 2 = alum ? 2 : affs.length ? 1 : 0;
-  const nameOf = employerNames ?? employerName;
-  const sharedEmployers = profile ? person.pastEmployers.filter((e) => profile.pastEmployers.includes(e)) : [];
-  const sharedClubs = profile
-    ? affs.filter((a) => a.type === "Club event speaker" && a.clubId && profile.clubs.includes(a.clubId)).map((a) => ({ clubId: a.clubId!, event: a.eventName, date: a.eventDate }))
-    : [];
-  const sharedGround: 0 | 1 | 2 = sharedEmployers.length ? 2 : sharedClubs.length ? 1 : 0;
+export function tieFor(person: Person, position: Position, profile: Profile | null, affiliations: Affiliation[]): Tie {
+  const events = affsOf(person.id, affiliations);
+  const cbsLink: 0 | 1 | 2 = position.kind === "cbs" ? 2 : position.kind === "speaker" || events.length ? 1 : 0;
+  const mine = new Set((profile?.pastEmployers ?? []).map(employerKey));
+  const sharedEmployers = person.pastEmployers.filter((e) => mine.has(employerKey(e))).map(employerDisplay);
+  const sharedClubs = events.filter((a) => a.club && profile?.clubs.includes(a.club));
+  const sameFunction = !!(profile && person.functionId && profile.targetFunctions.includes(person.functionId));
+  const sharedGround = Math.min(2, (sharedEmployers.length ? 2 : 0) + (sharedClubs.length ? 1 : 0) + (sameFunction ? 1 : 0)) as 0 | 1 | 2;
   const strength = cbsLink + sharedGround;
   const label = strength >= 3 ? "Strong" : strength === 2 ? "Warm" : strength === 1 ? "Light" : "None";
-  const program = person.cbsClassYear.split(" ")[0];
-  const sameProgram = !!(profile && alum && program && profile.program === program);
 
   const reasons: TieReason[] = [];
-  const first = person.name.split(" ")[0];
-  sharedClubs.forEach((c) => reasons.push({ kind: "club", relevant: true, text: `Spoke at the ${clubShort(c.clubId)}, which you're in (${c.event}, ${monthYear(c.date)})` }));
-  if (sharedEmployers.length) reasons.push({ kind: "employer", relevant: true, text: `You both worked at ${sharedEmployers.map(nameOf).join(" and ")}` });
-  if (alum) reasons.push({ kind: "alum", relevant: true, text: `CBS ${person.cbsClassYear} alum${sameProgram ? ", same program as you" : ""}` });
-  affs
-    .filter((a) => !(a.type === "Club event speaker" && a.clubId && profile?.clubs.includes(a.clubId)))
-    .forEach((a) => {
-      const club = a.clubId ? clubShort(a.clubId) : "";
-      reasons.push({
-        kind: "speaker",
-        // A talk is the CBS link for a non-alum; for an alum it is only context (X8).
-        relevant: !alum,
-        text: a.type === "Campus speaker" ? `Spoke at CBS: ${a.eventName} (${monthYear(a.eventDate)})` : `${first} spoke at ${article(club)} ${club} event (${monthYear(a.eventDate)})`,
-      });
-    });
+  for (const a of sharedClubs) reasons.push({ kind: "club", text: `Spoke at the ${clubShort(a.club!)}, which you're in${a.eventDate ? ` (${monthYear(a.eventDate)})` : ""}` });
+  if (sharedEmployers.length) reasons.push({ kind: "employer", text: `You both worked at ${sharedEmployers.join(" and ")}` });
+  if (sameFunction) reasons.push({ kind: "function", text: `Works in ${fnName(person.functionId!)}, a function you're targeting` });
+  if (position.kind === "cbs") reasons.push({ kind: "cbs", text: isVerifiedCbs(person) ? `${cbsLabel(person)}` : "Listed on LinkedIn as CBS-affiliated" });
+  for (const a of events.filter((x) => !sharedClubs.includes(x)))
+    reasons.push({ kind: "speaker", text: `Spoke at ${a.club ? `a ${clubShort(a.club)} event` : "CBS"}: ${a.eventName}${a.eventDate ? ` (${monthYear(a.eventDate)})` : ""}` });
   const primary = KIND_ORDER.find((k) => reasons.some((r) => r.kind === k)) ?? null;
-  const otherEvents = affs
-    .filter((a) => !(a.type === "Club event speaker" && a.clubId && profile?.clubs.includes(a.clubId)))
-    .map((a) => ({ event: a.eventName, date: a.eventDate }));
-  return { cbsLink, sharedGround, strength, label, reasons, primary, sharedEmployers, sharedClubs, otherEvents, sameProgram };
+  return { cbsLink, sharedGround, strength, label, reasons, primary, sharedEmployers, sharedClubs, sameFunction, events };
 }
+
+export const TIE_RULE = {
+  summary:
+    "Tie strength adds how the person connects to CBS (CBS-affiliated 2, CBS speaker 1) and what you share (a past employer 2, a club they spoke at that you're in 1, the function you're targeting 1; up to 2).",
+  levels: [
+    { label: "Strong", points: "3–4 points", example: "a CBS person in the function you want, or from your past employer" },
+    { label: "Warm", points: "2 points", example: "a CBS person, or a speaker at a club you're in" },
+    { label: "Light", points: "1 point", example: "a CBS speaker with nothing else in common" },
+  ],
+  order: "People are ordered by tie strength for you. At equal strength: a shared club first, then a shared employer, then your function.",
+  sources: "CBS affiliation comes from LinkedIn's CBS school filter; class years are shown where we checked them. Speaker ties come from CBS event listings. Anyone listed can ask to be removed.",
+} as const;
 
 export interface PersonCardData {
   person: Person;
   position: Position;
   tie: Tie;
-  msgs7: number;
+  busy: boolean;
 }
 
-/** People cards for one company, ordered by tie strength, then shared club > shared employer > alum > speaker, then fewer messages this week. */
-export function peopleCards(companyId: string, profile: Profile | null, db: Db, employerNames?: (id: string) => string): PersonCardData[] {
+/** People cards for one company, ordered by tie strength for this student. */
+export function peopleCards(companyId: string, profile: Profile | null, db: Db): PersonCardData[] {
   return peopleAt(companyId, db)
-    .map(({ person, position }) => ({ person, position, tie: tieFor(person, profile, db.affiliations, employerNames), msgs7: messagesLast7(person.id, db.interactions) }))
+    .map(({ person, position }) => ({ person, position, tie: tieFor(person, position, profile, db.affiliations), busy: db.busy.has(person.id) }))
     .filter((x) => x.tie.strength > 0)
     .sort(
       (a, b) =>
         b.tie.strength - a.tie.strength ||
         KIND_ORDER.indexOf(a.tie.primary ?? "speaker") - KIND_ORDER.indexOf(b.tie.primary ?? "speaker") ||
-        a.msgs7 - b.msgs7 ||
+        Number(a.busy) - Number(b.busy) ||
+        Number(isAwayFromNyc(a.person)) - Number(isAwayFromNyc(b.person)) ||
+        Number(isVerifiedCbs(b.person)) - Number(isVerifiedCbs(a.person)) ||
         a.person.name.localeCompare(b.person.name)
     );
 }
 
-export function tieCountsByType(cards: PersonCardData[]) {
+export function tieCountsByType(cards: PersonCardData[], peers: number) {
   return {
-    club: cards.filter((c) => c.tie.sharedClubs.length).length,
-    employer: cards.filter((c) => c.tie.sharedEmployers.length).length,
-    alum: cards.filter((c) => isAlum(c.person)).length,
-    speaker: cards.filter((c) => c.tie.reasons.some((r) => r.kind === "speaker" || r.kind === "club")).length,
+    cbs: cards.filter((c) => c.position.kind === "cbs").length,
+    yourFunction: cards.filter((c) => c.tie.sameFunction).length,
+    speakers: cards.filter((c) => c.tie.events.length).length,
+    peers,
   };
+}
+
+/* ---------- The pattern line (facts only; the student draws the conclusion) ---------- */
+export interface Pattern {
+  text: string;
+  detail: string | null;
+}
+export function companyPattern(companyId: string, db: Db): Pattern | null {
+  const cbs = peopleAt(companyId, db, ["cbs"]);
+  if (cbs.length < 2) return null;
+  const byFn = new Map<string, CardPerson[]>();
+  for (const x of cbs) if (x.person.functionId && x.person.functionId !== "other") byFn.set(x.person.functionId, [...(byFn.get(x.person.functionId) ?? []), x]);
+  const [fn, group] = [...byFn.entries()].sort((a, b) => b[1].length - a[1].length)[0] ?? [];
+  if (!fn || !group || group.length < 2) return null;
+  const text = `${group.length} of the ${cbs.length} CBS people here work in ${fnName(fn)}`;
+  // Months from graduation (May of the class year) to joining, where both are known.
+  const gaps = group
+    .map(({ person }) => {
+      if (!person.startMonth || !person.cbsClassYear) return null;
+      const [y, m] = person.startMonth.split("-").map(Number);
+      const months = (y - Number(person.cbsClassYear)) * 12 + (m - 5);
+      return months >= 0 && months <= 12 ? months : null;
+    })
+    .filter((x): x is number => x !== null);
+  const titles = [...new Set(group.map((g) => g.person.currentTitle).filter(Boolean))] as string[];
+  let detail: string | null = null;
+  if (gaps.length >= 2) detail = `${gaps.length} joined ${Math.min(...gaps)}–${Math.max(...gaps)} months after graduating${titles.length ? ` (${titles.slice(0, 2).join("; ")})` : ""}`;
+  else if (titles.length) detail = titles.slice(0, 3).join("; ");
+  return { text, detail };
 }
 
 /* ---------- Formatting helpers ---------- */
 export const money = (m: number) => (m >= 1000 ? `$${(m / 1000).toFixed(m % 1000 === 0 ? 0 : 1)}B` : `$${Math.round(m)}M`);
+export const billions = (b: number) => `$${b >= 10 ? Math.round(b) : b.toFixed(b % 1 === 0 ? 0 : 2).replace(/0$/, "")}B`;
 export const fmtDate = (iso: string, opts: Intl.DateTimeFormatOptions = { month: "short", day: "numeric", year: "numeric" }) =>
   new Date(iso.length === 10 ? iso + "T12:00:00" : iso).toLocaleDateString("en-US", opts);
 export const fmtMonth = (iso: string) => fmtDate(iso, { month: "short", year: "numeric" });
 export const initials = (n: string) =>
   n
     .split(" ")
-    .filter((w) => /^[A-Za-z]/.test(w))
+    .filter((w) => /^[A-Za-zÀ-ÿ]/.test(w))
     .map((w) => w[0])
     .slice(0, 2)
     .join("")
@@ -260,9 +270,15 @@ export function relDays(iso: string) {
   const m = Math.round(n / 30);
   return m === 1 ? "1 month ago" : `${m} months ago`;
 }
-/** "This week" for metrics: the last 7 days, the same window as each contact's message counter. */
+export function verifiedLabel(iso: string | null) {
+  if (!iso) return "";
+  const n = daysSince(iso);
+  if (n <= 0) {
+    const d = new Date(iso.length === 10 ? iso + "T12:00:00" : iso);
+    return iso.length > 10 ? `today, ${d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}` : "today";
+  }
+  return fmtDate(iso, { month: "short", day: "numeric" });
+}
 export function thisWeekRange(now = new Date()) {
-  const end = new Date(now.getTime() + 60_000);
-  const start = new Date(now.getTime() - 7 * DAY);
-  return { start, end };
+  return { start: new Date(now.getTime() - 7 * DAY), end: new Date(now.getTime() + 60_000) };
 }

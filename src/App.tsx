@@ -13,6 +13,7 @@ import Pipeline from "./pages/Pipeline";
 import TeamOps from "./pages/TeamOps";
 import CmcTotals from "./pages/CmcTotals";
 import ForYou from "./pages/ForYou";
+import RemoveMe from "./pages/RemoveMe";
 
 export default function App() {
   const { pathname } = useLocation();
@@ -22,6 +23,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/signin" element={<SignIn />} />
+      <Route path="/remove" element={<RemoveMe />} />
       <Route element={<RequireUser />}>
         <Route path="/setup" element={<Setup />} />
         <Route element={<Shell />}>
@@ -43,15 +45,23 @@ export default function App() {
 
 /** Screen 0 gate: CBS email sign-in. Screen 1 gate: set-up shows once, when no Profile exists. */
 function RequireUser() {
-  const { user, profile } = useBridge();
+  const { user, profile, status, error, reload } = useBridge();
   const { pathname } = useLocation();
+  if (status === "loading") return <div className="loading" role="status">Loading Bridge…</div>;
+  if (status === "error")
+    return (
+      <div className="loading">
+        <p>{error ?? "Bridge couldn't load."}</p>
+        <button className="btn" onClick={reload}>Try again</button>
+      </div>
+    );
   if (!user) return <Navigate to="/signin" replace />;
   if (!profile && pathname !== "/setup") return <Navigate to="/setup" replace />;
   return <Outlet />;
 }
 
 function Shell() {
-  const { user, mySaved, signOut, resetAll, setRole } = useBridge();
+  const { user, isTeam, mySaved, signOut, error, clearError } = useBridge();
   const [params] = useSearchParams();
   const personId = params.get("person");
   const [open, setOpen] = useState(false);
@@ -88,9 +98,6 @@ function Shell() {
             </NavLink>
           </nav>
           <span className="spacer" />
-          <span className="sample wide" title="All companies, people and other students are fictional">
-            Sample data
-          </span>
           <div className="menu" ref={menuRef}>
             <button onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="menu">
               <span className="avatar me">{ini}</span>
@@ -103,22 +110,14 @@ function Shell() {
                   <div className="small muted">{user!.email}</div>
                 </div>
                 <Link to="/setup" role="menuitem">Edit my set-up</Link>
-                <button role="menuitem" onClick={() => { signOut(); nav("/signin"); }}>Sign out</button>
-                <hr />
-                <div className="label">Prototype</div>
-                <Link to="/team" role="menuitem" onClick={() => setRole("Product team")}>Product team view</Link>
-                <Link to="/cmc" role="menuitem" onClick={() => setRole("CMC viewer")}>CMC view</Link>
-                <button
-                  role="menuitem"
-                  onClick={() => {
-                    if (confirm("Clear everything saved in this browser and start a fresh session for the next interviewee?")) {
-                      resetAll();
-                      nav("/signin");
-                    }
-                  }}
-                >
-                  Reset for the next interview
-                </button>
+                <button role="menuitem" onClick={() => { signOut().then(() => nav("/signin")); }}>Sign out</button>
+                {isTeam && (
+                  <>
+                    <hr />
+                    <div className="label">Bridge team</div>
+                    <Link to="/team" role="menuitem">Product team view</Link>
+                  </>
+                )}
               </div>
             )}
           </div>
@@ -133,11 +132,11 @@ function Shell() {
 
       <footer className="foot">
         <div className="wrap">
-          <span>Project Bridge prototype · CBS Prompt to Product, Team 12</span>
-          <span>All companies and people are fictional sample data.</span>
+          <span>Project Bridge · CBS Prompt to Product, Team 12</span>
+          <span>Public professional information only. Every fact shows its source and date.</span>
           <span style={{ flex: 1 }} />
-          <Link to="/team">Product team view</Link>
-          <Link to="/cmc">CMC view</Link>
+          <Link to="/remove">Listed here? Ask to be removed</Link>
+          {isTeam && <Link to="/team">Product team view</Link>}
         </div>
       </footer>
 
@@ -150,6 +149,11 @@ function Shell() {
       </nav>
 
       {personId && <PersonDrawer personId={personId} />}
+      {error && (
+        <div className="errbar" role="alert">
+          {error} <button className="linkbtn" onClick={clearError}>Dismiss</button>
+        </div>
+      )}
     </>
   );
 }

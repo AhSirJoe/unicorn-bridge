@@ -1,32 +1,29 @@
 /*
- * Message drafter (BRD Screen 2B). Builds a first draft from the student's set-up,
- * the person's CBS tie and public company facts. The student edits it, copies it,
- * sends it from their own email or LinkedIn and marks it as sent. Bridge never sends.
+ * Message drafter (BRD Screen 2B). Builds a first draft from the student's set-up, the person's
+ * CBS tie and public company facts. The student edits it, copies it, sends it from their own
+ * email or LinkedIn and marks it as sent. Bridge never sends anything.
  *
- * Rules (from the v1 review, X3): only claim what the student told us or what is public.
- * No "I've been following you" lines, no repeating the same employer twice, and every
- * company line cites a specific fact (a recent round, a posted role, or team growth).
- * This prototype uses templates; the MVP can swap in an LLM behind the same inputs.
+ * Rules: only claim what the student told us or what is public. The CBS tie is stated exactly as
+ * strongly as we know it ("fellow CBS" only for a CBS-affiliated person; a speaker is thanked for the
+ * talk). No repeated employer, and every company line cites a specific public fact.
  */
-import type { Company, Person, Profile, Role, User } from "../data/types";
-import { clubShort, fnName } from "../data/helpers";
-import { monthsSinceRound, money, type Tie } from "./compute";
+import type { Company, Person, Position, Profile, Role, User } from "../data/types";
+import { clubShort, employerKey, fnName } from "../data/helpers";
+import { monthsSinceRound, money, roundDateLabel, type Tie } from "./compute";
 
 const FN_PHRASE: Record<string, string> = {
   product: "product",
   "strategy-ops": "strategy and operations",
-  growth: "growth",
-  "chief-of-staff": "chief of staff",
+  deployment: "deployment and customer strategy",
   gtm: "go-to-market",
-  bizdev: "business development",
+  partnerships: "partnerships",
+  "growth-marketing": "growth and marketing",
+  finance: "strategic finance",
+  cos: "chief of staff",
 };
 const phrase = (id: string) => FN_PHRASE[id] ?? fnName(id).toLowerCase();
 const joinList = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
 const lowerFirst = (s: string) => (/^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s);
-const month = (iso: string) => {
-  const d = new Date(iso + "T12:00:00");
-  return d.toLocaleDateString("en-US", d.getFullYear() === new Date().getFullYear() ? { month: "long" } : { month: "long", year: "numeric" });
-};
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 function studentLine(profile: Profile) {
@@ -47,57 +44,50 @@ export interface DraftInput {
   user: User;
   profile: Profile;
   person: Person;
+  position: Position;
   title: string;
   company: Company;
   tie: Tie;
   roles: Role[]; // live roles at the company
-  employerName: (id: string) => string;
-  employerAliases?: (id: string) => string[];
   variant: number;
 }
 
 export const DRAFT_VARIANTS = ["Coffee chat", "Ask about a role", "Offer a scoped project"] as const;
 
 export function draftMessage(d: DraftInput): string {
-  const { user, profile, person, company, tie, roles, employerName } = d;
-  const aliases = d.employerAliases ?? ((id: string) => [employerName(id)]);
+  const { user, profile, person, position, company, tie, roles } = d;
   const first = person.name.split(" ")[0];
   const me = user.firstName || "[your name]";
   const full = [user.firstName, user.lastName].filter(Boolean).join(" ") || "[your name]";
-  const targetRole = roles.find((r) => profile.targetFunctions.includes(r.functionId) && !(profile.needsVisa && r.visaStated === "No"));
-  const fnId = targetRole?.functionId ?? profile.targetFunctions.find((f) => company.hiringAreas.includes(f)) ?? profile.targetFunctions[0] ?? "strategy-ops";
+  const targetRole = roles.find((r) => r.functionId && profile.targetFunctions.includes(r.functionId) && !(profile.needsVisa && r.visaStated === "No"));
+  const fnId = targetRole?.functionId ?? (person.functionId && profile.targetFunctions.includes(person.functionId) ? person.functionId : profile.targetFunctions[0]) ?? "strategy-ops";
   const fn = phrase(fnId);
-  const field = lowerFirst(company.sector);
+  const field = lowerFirst(company.sector.split("/")[0].trim());
 
-  // 1. Why I'm writing to you, from the strongest CBS tie.
+  // 1. Why I'm writing to you, from the strongest tie, stated exactly as strongly as we know it.
   const hooks: string[] = [];
+  const club = tie.sharedClubs[0];
+  if (club) hooks.push(`I'm in the ${clubShort(club.club!)} and saw that you spoke with us${club.eventDate ? ` in ${roundDateLabel(club.eventDate.slice(0, 7))}` : ""}.`);
   const shared = tie.sharedEmployers[0];
-  if (tie.sharedClubs.length) {
-    const c = tie.sharedClubs[0];
-    hooks.push(`I'm in the ${clubShort(c.clubId)} and saw that you spoke at the ${c.event} in ${month(c.date)}.`);
-  }
-  if (shared) {
-    hooks.push(person.cbsClassYear && !tie.sharedClubs.length ? `We both worked at ${employerName(shared)}, and you're a CBS alum as well (${person.cbsClassYear}).` : `We both worked at ${employerName(shared)}.`);
-  } else if (person.cbsClassYear && !tie.sharedClubs.length) {
-    hooks.push(`I found you through the CBS alumni network (${person.cbsClassYear}).`);
-  }
-  if (!hooks.length && tie.otherEvents.length) {
-    const ev = tie.otherEvents[0];
-    hooks.push(`I saw that you spoke at the ${ev.event} in ${month(ev.date)}.`);
+  if (shared) hooks.push(position.kind === "cbs" && !club ? `We both worked at ${shared}, and we share CBS as well.` : `We both worked at ${shared}.`);
+  else if (position.kind === "cbs" && !club) hooks.push(tie.sameFunction ? `I'm reaching out as a fellow CBS student interested in ${fn} work like yours.` : "I'm reaching out as a fellow member of the CBS community.");
+  if (!hooks.length && tie.events.length) {
+    const ev = tie.events[0];
+    hooks.push(`I saw that you spoke at ${ev.eventName.length < 60 ? ev.eventName : "a CBS event"}${ev.eventDate ? ` (${roundDateLabel(ev.eventDate.slice(0, 7))})` : ""}.`);
   }
 
-  // 2. One specific, public company fact. Never claim familiarity the student didn't state.
-  const recent = monthsSinceRound(company) <= 6;
-  const growth = company.headcountGrowth6m ?? 0;
-  const companyFact = recent
-    ? `Congratulations on ${company.name}'s ${money(company.lastRoundSize)} ${company.lastRoundName} in ${month(company.lastRoundDate)}.`
-    : growth >= 15
-      ? `I saw that ${company.name} has grown its team by about ${growth}% over the last six months.`
-      : "";
+  // 2. One specific, public company fact.
+  const months = monthsSinceRound(company);
+  const companyFact =
+    months !== null && months <= 6 && company.lastRoundSize && company.stage
+      ? `Congratulations on ${company.name}'s ${money(company.lastRoundSize)} ${company.stage}${company.lastRoundDate ? ` in ${roundDateLabel(company.lastRoundDate)}` : ""}.`
+      : roles.length >= 5
+        ? `I've noticed ${company.name} is hiring across the business in New York.`
+        : "";
 
   // 3. Background, without repeating an employer the hook already names.
-  const sharedNames = tie.sharedEmployers.flatMap((id) => [employerName(id), ...aliases(id)]);
-  const mentionsShared = (t: string) => sharedNames.some((n) => n.length >= 2 && new RegExp(`(^|[^A-Za-z])${escapeRe(n)}([^A-Za-z]|$)`, "i").test(t));
+  const sharedKeys = new Set(tie.sharedEmployers.map(employerKey));
+  const mentionsShared = (t: string) => tie.sharedEmployers.some((n) => new RegExp(`(^|[^A-Za-z])${escapeRe(n)}([^A-Za-z]|$)`, "i").test(t));
   let bg = "";
   const raw = profile.background.trim().replace(/\s+/g, " ");
   if (raw) {
@@ -106,8 +96,8 @@ export function draftMessage(d: DraftInput): string {
     if (!/[.!?…]$/.test(s)) s += ".";
     if (!mentionsShared(s)) bg = `A bit about me: ${s}`;
   } else {
-    const others = profile.pastEmployers.filter((e) => !tie.sharedEmployers.includes(e));
-    if (others.length) bg = `${shared ? "I also worked" : "Before CBS, I worked"} at ${joinList(others.map(employerName))}.`;
+    const others = profile.pastEmployers.filter((e) => !sharedKeys.has(employerKey(e)));
+    if (others.length) bg = `${shared ? "I also worked" : "Before CBS, I worked"} at ${joinList(others)}.`;
   }
 
   const intro = `I'm ${me}, ${studentLine(profile)}. ${hooks.join(" ")}`.trim();
@@ -118,12 +108,11 @@ export function draftMessage(d: DraftInput): string {
     return out(
       `Hi ${first},`,
       intro,
-      para(`I'm interested in the ${targetRole.titleAsPosted} role on ${company.name}'s careers page.`, bg),
+      para(`I'm interested in the ${targetRole.titleAsPosted.trim()} role on ${company.name}'s careers page.`, bg),
       `Before I apply, would you have 10 minutes to share what the team needs most from this hire? Any perspective would help.`,
       `Thank you,\n${full}`
     );
   }
-
   if (d.variant === 2) {
     return out(
       `Hi ${first},`,
@@ -133,8 +122,7 @@ export function draftMessage(d: DraftInput): string {
       `Best,\n${full}`
     );
   }
-
-  const interest = targetRole ? `I noticed the ${targetRole.titleAsPosted} role, and I'm exploring ${fn} roles in ${field}.` : `I'm exploring ${fn} roles in ${field}.`;
+  const interest = targetRole ? `I noticed the ${targetRole.titleAsPosted.trim()} role, and I'm exploring ${fn} roles in ${field}.` : `I'm exploring ${fn} roles in ${field}.`;
   return out(
     `Hi ${first},`,
     intro,

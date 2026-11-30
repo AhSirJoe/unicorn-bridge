@@ -1,30 +1,26 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useBridge } from "../lib/store";
 import { fnName } from "../data/helpers";
-import { money, peopleCards, responsiveness } from "../lib/compute";
-import { companyRows, firstDoors } from "../lib/match";
+import { billions, displayTitle, money, roundDateLabel, verifiedLabel } from "../lib/compute";
+import { companyRows, forYou } from "../lib/match";
 import { Avatar, CompanyLogo, Icon, TiePill, tieClass, VisaLabel } from "../components/ui";
 import { NetSvg } from "../components/NetSvg";
-import { RespondTag } from "../components/PersonCard";
+import { BusyTag } from "../components/PersonCard";
+import { mapGroups } from "./NetworkMap";
 
-/** A1: the first screen after set-up. Three named warm contacts at companies hiring for a target role, one click from a draft. */
+/** The first screen after set-up: companies hiring in your functions where someone there has a warm or strong tie to you. */
 export default function ForYou() {
   const { db, user, profile, mySaved } = useBridge();
   const [params, setParams] = useSearchParams();
+  const [more, setMore] = useState(false);
   const rows = useMemo(() => companyRows(db, profile), [db, profile]);
-  const doors = useMemo(() => firstDoors(rows, profile), [rows, profile]);
-  const strongGroups = useMemo(
-    () =>
-      db.companies
-        .map((c) => ({ c, cards: peopleCards(c.id, profile, db).filter((p) => p.tie.label === "Strong").slice(0, 3) }))
-        .filter((g) => g.cards.length)
-        .sort((a, b) => b.cards.length - a.cards.length || a.c.name.localeCompare(b.c.name)),
-    [db, profile]
-  );
-  const strongCount = strongGroups.reduce((s, g) => s + g.cards.length, 0);
+  const doors = useMemo(() => forYou(rows, profile), [rows, profile]);
+  const groups = useMemo(() => mapGroups(db, profile, { minStrength: 2, hiringOnly: true, limit: 10 }), [db, profile]);
   const savedIds = new Set(mySaved.map((s) => s.companyId));
-  const targets = (profile?.targetFunctions ?? []).map((f) => fnName(f).toLowerCase());
+  const targets = (profile?.targetFunctions ?? []).map((f) => fnName(f));
+  const roleCount = doors.reduce((n, d) => n + d.row.targetRoles.length, 0);
+  const shown = more ? doors : doors.slice(0, 6);
 
   const openPerson = (id: string) => {
     const next = new URLSearchParams(params);
@@ -37,29 +33,55 @@ export default function ForYou() {
       <div className="page-head">
         <div>
           <div className="eyebrow">For you</div>
-          <h1>{user?.firstName ? `${user.firstName}, here are your first 3 doors` : "Your first 3 doors"}</h1>
+          <h1>{user?.firstName ? `${user.firstName}, here's your way in` : "Your way in"}</h1>
           <p>
-            Companies hiring for {targets.length ? targets.join(" or ") : "your target roles"}, each with the warmest CBS person to contact first. Draft a message in one click and send it yourself.
+            {doors.length
+              ? `${doors.length} ${doors.length === 1 ? "company is" : "companies are"} hiring for ${targets.join(" or ")} right now, and each has a CBS person with a warm or strong tie to you. ${roleCount} live ${roleCount === 1 ? "role" : "roles"} in all.`
+              : `Companies hiring for ${targets.join(" or ") || "your target roles"}, each with the warmest CBS person to contact first.`}
           </p>
+          {db.rolesRefreshedAt && (
+            <p className="small muted" style={{ marginTop: 4 }}>
+              Roles checked against each company's job board {verifiedLabel(db.rolesRefreshedAt)}. Listed by most recent funding round.
+            </p>
+          )}
         </div>
         <Link to="/companies" className="btn ghost">
           Browse all {db.companies.length} companies
         </Link>
       </div>
 
+      {groups.length > 0 && (
+        <section className="panel hero-map" aria-labelledby="h-map">
+          <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "baseline" }}>
+            <div>
+              <h2 id="h-map" style={{ fontSize: 20 }}>
+                Your warm paths at a glance
+              </h2>
+              <p className="small muted" style={{ marginTop: 4 }}>
+                Closer means a stronger tie. Select anyone to draft a message.
+              </p>
+            </div>
+            <Link to="/map" className="btn ghost sm">
+              Open the full map
+            </Link>
+          </div>
+          <div className="mini-map">
+            <NetSvg groups={groups} savedIds={savedIds} onPerson={openPerson} onCompany={() => {}} compact />
+          </div>
+        </section>
+      )}
+
       {doors.length === 0 ? (
         <div className="empty">
-          No warm paths match your set-up yet. <Link to="/companies">Browse all companies</Link> or <Link to="/setup">add clubs and past employers</Link> to find more ties.
+          No warm paths match your set-up yet. <Link to="/companies">Browse all companies</Link> or <Link to="/setup">add clubs, past employers and functions</Link> to find more ties.
         </div>
       ) : (
         <div className="doors">
-          {doors.map(({ row, person, role }, i) => {
+          {shown.map(({ row, person }) => {
             const first = person.person.name.split(" ")[0];
-            const reasons = person.tie.reasons.filter((r) => r.relevant).slice(0, 2);
-            const resp = responsiveness(person.person.id, db.interactions);
+            const roles = row.targetRoles.slice(0, 2);
             return (
               <article key={row.c.id} className="card door">
-                <div className="door-n mono">Door {i + 1}</div>
                 <header>
                   <CompanyLogo name={row.c.name} size="sm" />
                   <div style={{ minWidth: 0 }}>
@@ -67,44 +89,44 @@ export default function ForYou() {
                       {row.c.name}
                     </Link>
                     <div className="small muted">
-                      {row.c.stage} · {money(row.c.totalRaised)} raised{row.c.lastValuation ? ` · valued ${money(row.c.lastValuation)}` : ""}
+                      {[row.c.stage, row.c.lastRoundSize ? `${money(row.c.lastRoundSize)} ${roundDateLabel(row.c.lastRoundDate)}` : roundDateLabel(row.c.lastRoundDate), row.c.valuationB ? `valued ${billions(row.c.valuationB)}` : ""]
+                        .filter(Boolean)
+                        .join(" · ")}
                     </div>
                   </div>
                 </header>
-                {role ? (
-                  <div className="door-role">
-                    <span className="small muted">Hiring</span>
-                    <b>{role.titleAsPosted}</b>
-                    <span className="small">
-                      {role.jobType}
-                      {profile?.needsVisa && (
-                        <>
-                          {" · "}
-                          <VisaLabel v={role.visaStated} />
-                        </>
-                      )}
+                <div className="door-role">
+                  <span className="small muted">
+                    Hiring · {row.targetRoles.length} {row.targetRoles.length === 1 ? "role" : "roles"} for you
+                  </span>
+                  {roles.map((r) => (
+                    <span key={r.id} className="door-r">
+                      <b>{r.titleAsPosted.trim()}</b>
+                      <span className="small">
+                        {r.payStated ? r.payStated.split("•")[0].trim() : "Pay not stated"}
+                        {profile?.needsVisa && (
+                          <>
+                            {" · "}
+                            <VisaLabel v={r.visaStated} />
+                          </>
+                        )}
+                      </span>
                     </span>
-                  </div>
-                ) : (
-                  <div className="door-role">
-                    <span className="small muted">Hiring areas</span>
-                    <b>{row.hired.map(fnName).join(", ")}</b>
-                    <span className="small muted">No posted role in your functions yet. Many startups hire before they post.</span>
-                  </div>
-                )}
+                  ))}
+                </div>
                 <div className="door-person">
                   <Avatar name={person.person.name} tone={tieClass(person.tie)} />
                   <div style={{ minWidth: 0 }}>
                     <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
                       <b>{person.person.name}</b>
                       <TiePill tie={person.tie} />
-                      <RespondTag r={resp} />
+                      {person.busy && <BusyTag />}
                     </div>
                     <div className="small" style={{ color: "var(--ink-2)" }}>
-                      {person.position.title}
+                      {displayTitle(person.person, person.position)}
                     </div>
                     <ul className="why">
-                      {reasons.map((r, j) => (
+                      {person.tie.reasons.slice(0, 2).map((r, j) => (
                         <li key={j}>{r.text}</li>
                       ))}
                     </ul>
@@ -118,29 +140,13 @@ export default function ForYou() {
           })}
         </div>
       )}
-
-      <section className="panel" style={{ marginTop: 22 }} aria-labelledby="h-strong">
-        <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "baseline" }}>
-          <div>
-            <h2 id="h-strong" style={{ fontSize: 20 }}>
-              Your strong ties
-            </h2>
-            <p className="small muted" style={{ marginTop: 4 }}>
-              {strongCount
-                ? `${strongCount} strong ${strongCount === 1 ? "tie" : "ties"} across ${strongGroups.length} ${strongGroups.length === 1 ? "company" : "companies"}. Select a person to draft a message.`
-                : "No strong ties yet. Adding clubs and past employers in your set-up finds more."}
-            </p>
-          </div>
-          <Link to="/map" className="btn ghost sm">
-            Open the full map
-          </Link>
+      {doors.length > shown.length && (
+        <div style={{ textAlign: "center", marginTop: 16 }}>
+          <button className="btn ghost" onClick={() => setMore(true)}>
+            Show {doors.length - shown.length} more
+          </button>
         </div>
-        {strongGroups.length > 0 && (
-          <div className="mini-map">
-            <NetSvg groups={strongGroups.slice(0, 10)} savedIds={savedIds} onPerson={openPerson} compact />
-          </div>
-        )}
-      </section>
+      )}
     </>
   );
 }

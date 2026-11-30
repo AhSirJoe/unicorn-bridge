@@ -1,35 +1,43 @@
-import { useState } from "react";
-import { Link, Navigate, useParams } from "react-router-dom";
+import { useMemo, useState } from "react";
+import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
 import { useBridge, useToast } from "../lib/store";
-import { fnName } from "../data/helpers";
+import { fnName, fnShort } from "../data/helpers";
 import { PIPELINE_STAGES, type PipelineStage, type Role } from "../data/types";
 import {
+  billions,
   cbsTieCount,
+  companyPattern,
   fmtDate,
-  fmtMonth,
   functionsHired,
   monthsSinceRound,
   money,
   newRoles30d,
+  peersAt,
+  peopleAt,
   peopleCards,
-  TIE_RULE,
   roleStatus,
+  roundDateLabel,
   stepUp,
+  TIE_RULE,
   tieCountsByType,
+  valuationChange,
+  verifiedLabel,
 } from "../lib/compute";
-import { CompanyLogo, ExtLink, Icon, Source, VisaLabel } from "../components/ui";
+import { Avatar, CompanyLogo, ExtLink, Icon, Source, VisaLabel } from "../components/ui";
 import PersonCard from "../components/PersonCard";
 import FlagDialog from "../components/FlagDialog";
 import InterestDialog from "../components/InterestDialog";
 
-/** Words that, if missing from a posted title, mean the AI mapping is doing real work. */
+/** Words that, if missing from a posted title, mean the reading into a function is doing real work. */
 const FN_WORDS: Record<string, RegExp> = {
   product: /product/i,
-  "strategy-ops": /strateg|operat|bizops|biz ops/i,
-  growth: /growth/i,
-  "chief-of-staff": /chief of staff/i,
-  gtm: /go-to-market|gtm|sales|revenue|account/i,
-  bizdev: /partner|business development|bd|alliance/i,
+  "strategy-ops": /strateg|operat|bizops|biz ops|program/i,
+  deployment: /deploy|engagement|implementation|customer success|solutions|client/i,
+  gtm: /go-to-market|gtm|sales|revenue|account executive/i,
+  partnerships: /partner|business development|bd|alliance|channel/i,
+  "growth-marketing": /growth|marketing|brand/i,
+  finance: /finance|fp&a|corporate development/i,
+  cos: /chief of staff|generalist/i,
 };
 
 /** Screen 2A: the company page. */
@@ -37,29 +45,43 @@ export default function CompanyPage() {
   const { id } = useParams();
   const { db, profile, savedFor, toggleSave, setStage, myInterest, myInteractions } = useBridge();
   const toast = useToast();
+  const [, setParams] = useSearchParams();
   const [flag, setFlag] = useState<null | { type: "Company" | "Role"; id: string }>(null);
   const [joining, setJoining] = useState(false);
+  const [onlyMine, setOnlyMine] = useState(true);
+  const [showAll, setShowAll] = useState(false);
 
   const c = db.companies.find((x) => x.id === id);
+  const cards = useMemo(() => (c ? peopleCards(c.id, profile, db) : []), [c, profile, db]);
   if (!c) return <Navigate to="/companies" replace />;
 
   const saved = savedFor(c.id);
   const joined = myInterest(c.id);
-  const cards = peopleCards(c.id, profile, db);
-  const counts = tieCountsByType(cards);
+  const dataPeers = peopleAt(c.id, db, ["peer"]);
+  const studentPeers = peersAt(c, db.peers);
+  const counts = tieCountsByType(cards, dataPeers.length + studentPeers.length);
+  const targets = profile?.targetFunctions ?? [];
+  const needsVisa = profile?.needsVisa;
   const allRoles = db.roles.filter((r) => r.companyId === c.id);
-  // P3: a student who needs sponsorship sees "Stated no" roles last, still exactly as posted.
-  const visaLast = (r: Role) => (profile?.needsVisa && r.visaStated === "No" ? 1 : 0);
-  const roles = allRoles
-    .filter((r) => roleStatus(r) !== "Closed")
-    .sort((a, b) => visaLast(a) - visaLast(b) || (roleStatus(a) === "Live" ? 0 : 1) - (roleStatus(b) === "Live" ? 0 : 1));
-  const newRoles = newRoles30d(c.id, db.roles);
-  const closed = allRoles.filter((r) => roleStatus(r) === "Closed");
+  const mineRoles = allRoles.filter((r) => r.functionId && targets.includes(r.functionId));
+  const listed = (onlyMine && mineRoles.length ? mineRoles : allRoles)
+    .slice()
+    .sort((a, b) => Number(needsVisa && a.visaStated === "No") - Number(needsVisa && b.visaStated === "No") || (b.postedDate ?? "").localeCompare(a.postedDate ?? ""));
+  const shownRoles = showAll ? listed : listed.slice(0, 8);
+  const hired = functionsHired(c.id, db.roles);
   const months = monthsSinceRound(c);
   const step = stepUp(c);
-  const hired = functionsHired(c, db.roles);
-  const targets = profile?.targetFunctions ?? [];
+  const val = valuationChange(c);
+  const newRoles = newRoles30d(c.id, db.roles);
+  const pattern = companyPattern(c.id, db);
+  const replies = db.companyReplies30[c.id] ?? 0;
+  const shownCbs = peopleAt(c.id, db, ["cbs"]).length;
   const mine = myInteractions.filter((i) => i.companyId === c.id).sort((a, b) => b.date.localeCompare(a.date));
+  const openPeer = (pid: string) => setParams((p) => {
+    const n = new URLSearchParams(p);
+    n.set("person", pid);
+    return n;
+  });
 
   return (
     <>
@@ -74,9 +96,16 @@ export default function CompanyPage() {
           <p className="one">{c.oneLiner}</p>
           <div className="facts" style={{ marginTop: 8 }}>
             <span>{c.sector}</span>
-            <span>{c.hq}, New York</span>
-            <span>{c.headcountBand} people</span>
-            <span>{cbsTieCount(c.id, db)} CBS ties</span>
+            <span>{c.hq}</span>
+            {c.stage && <span>{c.stage}</span>}
+            <span>
+              {cbsTieCount(c.id, db)} CBS {cbsTieCount(c.id, db) === 1 ? "person" : "people"}
+            </span>
+            {c.linkedinUrl && (
+              <ExtLink href={c.linkedinUrl} className="src">
+                LinkedIn page
+              </ExtLink>
+            )}
           </div>
         </div>
         <div className="acts">
@@ -108,117 +137,152 @@ export default function CompanyPage() {
 
       <div className="colayout">
         <div>
-          {/* Overview and financial health (4a, 4f) */}
+          {pattern && (
+            <section className="pattern" aria-label="Pattern among CBS people here">
+              <div className="eyebrow">What the CBS people here have in common</div>
+              <p className="ptext">{pattern.text}.</p>
+              {pattern.detail && <p className="pdetail">{pattern.detail}.</p>}
+              <p className="small muted">A fact from their profiles, not a recommendation. You draw the conclusion.</p>
+            </section>
+          )}
+
+          {/* Overview and funding: reported figures, each with a source and date */}
           <section aria-labelledby="h-overview">
             <h2 id="h-overview" className="sec-title">
               Overview
             </h2>
             <div className="stats">
               <div>
-                <div className="k">Total raised</div>
-                <div className="v">{money(c.totalRaised)}</div>
-                <div className="s">All rounds</div>
-              </div>
-              <div>
-                <div className="k">Last valuation</div>
-                <div className="v">{c.lastValuation ? money(c.lastValuation) : "Undisclosed"}</div>
-                <div className="s">At the {c.lastRoundName}</div>
-              </div>
-              <div>
                 <div className="k">Last round</div>
-                <div className="v">{money(c.lastRoundSize)}</div>
-                <div className="s">
-                  {c.lastRoundName}, {fmtMonth(c.lastRoundDate)}
-                </div>
+                <div className="v">{c.lastRoundSize ? money(c.lastRoundSize) : "Not reported"}</div>
+                <div className="s">{[c.stage, roundDateLabel(c.lastRoundDate)].filter(Boolean).join(", ") || "Round not reported"}</div>
               </div>
               <div>
-                <div className="k">Stage</div>
-                <div className="v">{c.stage}</div>
-                <div className="s">{c.headcountBand} people</div>
+                <div className="k">Valuation (reported)</div>
+                <div className="v">{c.valuationB ? billions(c.valuationB) : "Undisclosed"}</div>
+                <div className="s">{val ? `Up from ${billions(val.from)}${val.since ? ` in ${roundDateLabel(val.since)}` : ""}` : c.valuationB ? "As reported" : "No source states one"}</div>
+              </div>
+              <div>
+                <div className="k">Total raised</div>
+                <div className="v">{c.totalRaised ? money(c.totalRaised) : "Not reported"}</div>
+                <div className="s">All rounds, as reported</div>
+              </div>
+              <div>
+                <div className="k">Open roles</div>
+                <div className="v">{c.ats ? allRoles.length : "No board"}</div>
+                <div className="s">{c.ats ? `NYC business roles of ${c.openRolesTotal ?? "?"} on the board` : "No public job board found"}</div>
               </div>
             </div>
             <div className="small muted" style={{ marginTop: 8, display: "flex", gap: 12, flexWrap: "wrap" }}>
-              <span>Investors: {c.investors}</span>
-              <Source href={c.sourceUrl} verified={c.lastVerified} label="Funding data: Crunchbase" />
+              {c.investors && <span>Investors: {c.investors}</span>}
+              <Source href={c.sourceUrl} verified={c.lastVerified} label={`Funding: ${c.dataSource || "source"}`} />
             </div>
           </section>
 
-          {/* Momentum (4b): facts only, no score */}
+          {/* Momentum: facts only, no score */}
           <section aria-labelledby="h-mom">
             <h2 id="h-mom" className="sec-title">
               Momentum <span style={{ textTransform: "none", letterSpacing: 0, fontWeight: 400 }}>· facts only, no score</span>
             </h2>
             <div className="momentum">
               <div>
-                <div className="v">{months === 0 ? "This month" : `${months} ${months === 1 ? "month" : "months"}`}</div>
-                <div className="k">since the last round ({fmtMonth(c.lastRoundDate)})</div>
+                <div className="v">{months === null ? "Not known" : months === 0 ? "This month" : `${months} ${months === 1 ? "month" : "months"}`}</div>
+                <div className="k">since the last round{c.lastRoundDate ? ` (${roundDateLabel(c.lastRoundDate)})` : ""}</div>
               </div>
               <div>
-                <div className="v">{step ? `${step.toFixed(1)}×` : "Not known"}</div>
-                <div className="k">{step ? `step-up from the prior round (${money(c.priorRoundSize!)} → ${money(c.lastRoundSize)})` : "step-up: no prior round on record"}</div>
-              </div>
-              <div>
-                <div className="v">{c.headcountGrowth6m === null ? "Not known" : `${c.headcountGrowth6m > 0 ? "+" : ""}${c.headcountGrowth6m}%`}</div>
-                <div className="k">headcount change over 6 months (now {c.headcountBand})</div>
+                <div className="v">{val ? `${val.ratio.toFixed(1)}×` : step ? `${step.toFixed(1)}×` : "Not known"}</div>
+                <div className="k">
+                  {val
+                    ? `valuation, ${billions(val.from)} → ${billions(val.to)}`
+                    : step
+                      ? `step-up from the prior round (${money(c.priorRoundSize!)} → ${money(c.lastRoundSize!)})`
+                      : "step-up: prior round not on record"}
+                </div>
               </div>
               <div>
                 <div className="v">{newRoles}</div>
-                <div className="k">new business {newRoles === 1 ? "role" : "roles"} posted in the last 30 days</div>
+                <div className="k">NYC business {newRoles === 1 ? "role" : "roles"} posted in the last 30 days</div>
+              </div>
+              <div>
+                <div className="v">{replies}</div>
+                <div className="k">CBS {replies === 1 ? "reply" : "replies"} logged by students here in the last 30 days</div>
               </div>
             </div>
           </section>
 
-          {/* What they're hiring for (4c, 4d) */}
+          {/* What they're hiring for */}
           <section aria-labelledby="h-hiring">
             <h2 id="h-hiring" className="sec-title">
               What they're hiring for
             </h2>
-            <div className="tags" style={{ marginBottom: 12 }}>
-              {hired.map((f) => (
-                <span key={f} className={`tag${targets.includes(f) ? " mine" : ""}`}>
-                  {fnName(f)}
-                </span>
-              ))}
-            </div>
-            {roles.length ? (
-              <div className="roles">
-                {roles.map((r) => (
-                  <RoleRow key={r.id} r={r} needsVisa={profile?.needsVisa} onFlag={() => setFlag({ type: "Role", id: r.id })} />
+            {hired.length > 0 && (
+              <div className="tags" style={{ marginBottom: 12 }}>
+                {hired.map((f) => (
+                  <span key={f} className={`tag${targets.includes(f) ? " mine" : ""}`}>
+                    {fnShort(f)} · {allRoles.filter((r) => r.functionId === f).length}
+                  </span>
                 ))}
               </div>
+            )}
+            {allRoles.length > 0 && mineRoles.length > 0 && mineRoles.length < allRoles.length && (
+              <div className="seg" style={{ marginBottom: 10 }}>
+                <button type="button" aria-pressed={onlyMine} onClick={() => setOnlyMine(true)}>
+                  Your functions ({mineRoles.length})
+                </button>
+                <button type="button" aria-pressed={!onlyMine} onClick={() => setOnlyMine(false)}>
+                  All business roles ({allRoles.length})
+                </button>
+              </div>
+            )}
+            {listed.length ? (
+              <div className="roles">
+                {shownRoles.map((r) => (
+                  <RoleRow key={r.id} r={r} needsVisa={needsVisa} onFlag={() => setFlag({ type: "Role", id: r.id })} />
+                ))}
+                {listed.length > shownRoles.length && (
+                  <button className="btn ghost sm" style={{ alignSelf: "flex-start" }} onClick={() => setShowAll(true)}>
+                    Show all {listed.length} roles
+                  </button>
+                )}
+              </div>
             ) : (
-              <div className="empty">No business roles posted. Many startups hire before they post, so consider reaching out.</div>
+              <div className="empty">
+                <b style={{ color: "var(--ink)" }}>{c.ats ? "No business roles posted in New York right now." : "No public job board found."}</b> Many startups hire before they post, so the people below are
+                your best way in.
+              </div>
             )}
             <div className="small muted" style={{ marginTop: 8 }}>
-              Roles come from {c.name}'s own careers page.{" "}
-              <ExtLink href={c.careersUrl} className="src" sampleNote="Sample company: in the MVP this opens its real careers page.">
-                Careers page
-              </ExtLink>
-              {closed.length > 0 && ` · ${closed.length} ${closed.length === 1 ? "role" : "roles"} closed since first seen`}
+              {c.ats ? `Pulled from ${c.name}'s own job board (${c.ats}), New York and remote US only.` : "Roles come from each company's own job board."}{" "}
+              {c.careersUrl && (
+                <ExtLink href={c.careersUrl} className="src">
+                  Careers page
+                </ExtLink>
+              )}
+              {c.rolesRefreshedAt && ` · Checked ${verifiedLabel(c.rolesRefreshedAt)}`}
             </div>
           </section>
 
-          {/* Your CBS ties (4e) and people cards (4g) */}
+          {/* Your CBS ties and people cards */}
           <section aria-labelledby="h-ties">
             <h2 id="h-ties" className="sec-title">
               Your CBS ties
             </h2>
             <div className="tiecounts" style={{ marginBottom: 14 }}>
               <div>
-                <div className="n">{counts.club}</div>
-                <div className="l">spoke at a club you're in</div>
+                <div className="n">{counts.cbs}</div>
+                <div className="l">CBS people here</div>
               </div>
               <div>
-                <div className="n">{counts.employer}</div>
-                <div className="l">share a past employer with you</div>
+                <div className="n">{counts.yourFunction}</div>
+                <div className="l">in a function you want</div>
               </div>
               <div>
-                <div className="n">{counts.alum}</div>
-                <div className="l">CBS alumni</div>
+                <div className="n">{counts.speakers}</div>
+                <div className="l">spoke at CBS</div>
               </div>
               <div>
-                <div className="n">{counts.speaker}</div>
-                <div className="l">campus or club speakers</div>
+                <div className="n">{counts.peers}</div>
+                <div className="l">classmates who worked here</div>
               </div>
             </div>
             {cards.length ? (
@@ -229,8 +293,12 @@ export default function CompanyPage() {
               </div>
             ) : (
               <div className="empty" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                <b style={{ color: "var(--ink)" }}>No warm path yet</b>
-                <span>We haven't found anyone at {c.name} with a CBS tie. Three ways in until we do:</span>
+                <b style={{ color: "var(--ink)" }}>No CBS people listed here yet</b>
+                <span>
+                  {c.cbsLookup === "done"
+                    ? `LinkedIn didn't list anyone with CBS on their profile at ${c.name} when we checked. That can mean "not found", not "no alumni".`
+                    : `We couldn't match a LinkedIn page for ${c.name}, so CBS people here aren't listed yet.`}
+                </span>
                 <ol style={{ margin: 0, paddingLeft: 20, display: "flex", flexDirection: "column", gap: 4 }}>
                   <li>
                     {joined ? (
@@ -244,19 +312,74 @@ export default function CompanyPage() {
                       </>
                     )}
                   </li>
-                  <li>
-                    <ExtLink href={`https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(`${c.name} Columbia Business School`)}`} sampleNote={`Sample company: in the MVP this opens a LinkedIn search for CBS alumni at ${c.name}.`}>
-                      Search LinkedIn for CBS alumni at {c.name}
-                    </ExtLink>
-                    , then flag them so the next student has a path.
-                  </li>
                   <li>Ask the CMC or the club closest to {c.sector.toLowerCase()} whether they know someone on the team.</li>
                 </ol>
               </div>
             )}
-            <p className="small muted" style={{ marginTop: 10 }}>
-              {TIE_RULE.summary} {TIE_RULE.order} People are listed from public, CBS-linked sources only, and anyone can ask to be removed.
-            </p>
+
+            {(dataPeers.length > 0 || studentPeers.length > 0) && (
+              <div className="peers">
+                <div className="sec-title" style={{ marginTop: 18 }}>
+                  Classmates who worked here
+                </div>
+                <p className="small muted" style={{ marginTop: -4, marginBottom: 10 }}>
+                  Current CBS students. The lowest-stakes first ask: they can tell you what the team is like.
+                </p>
+                <div className="people">
+                  {dataPeers.map(({ person, position }) => (
+                    <article key={person.id} className="card person">
+                      <Avatar name={person.name} tone="peer" />
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                          <button className="linkbtn nm" style={{ color: "var(--ink)", textDecoration: "none" }} onClick={() => openPeer(person.id)}>
+                            {person.name}
+                          </button>
+                          <span className="pill peer">Classmate</span>
+                        </div>
+                        <div className="ttl">{person.currentTitle || position.title}</div>
+                        <div className="small muted">Current CBS student</div>
+                        <div className="cardsrc">
+                          <ExtLink href={position.sourceUrl}>LinkedIn</ExtLink> · verified {fmtDate(position.lastVerified, { month: "short", day: "numeric" })}
+                        </div>
+                      </div>
+                      <div className="side">
+                        <button className="btn sm" onClick={() => openPeer(person.id)}>
+                          Draft message
+                        </button>
+                      </div>
+                    </article>
+                  ))}
+                  {studentPeers.map((p) => (
+                    <article key={p.userId} className="card person">
+                      <Avatar name={p.name} tone="peer" />
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                          <b>{p.name}</b>
+                          <span className="pill peer">Classmate</span>
+                        </div>
+                        <div className="ttl">Worked or interned at {c.name}</div>
+                        <div className="small muted">
+                          CBS {p.program ?? ""} {p.classYear ? `'${p.classYear.slice(-2)}` : ""} · opted in to be asked
+                        </div>
+                      </div>
+                      <div className="side small muted">Find them in the CBS directory</div>
+                    </article>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="honest small muted" style={{ marginTop: 12 }}>
+              {c.cbsLookup === "done" && c.cbsPeopleFound !== null && c.cbsPeopleFound > shownCbs && (
+                <p>
+                  {Icon.shield()} LinkedIn lists {c.cbsPeopleFound} {c.cbsPeopleFound === 1 ? "person" : "people"} with CBS on their profile here. We show {shownCbs}: the others are investors, board
+                  members, advisors, former staff, or programs that aren't CBS degrees (such as a single audited course).
+                </p>
+              )}
+              <p>
+                {TIE_RULE.summary} {TIE_RULE.sources}
+              </p>
+            </div>
           </section>
         </div>
 
@@ -264,7 +387,10 @@ export default function CompanyPage() {
           {joined ? (
             <div className="interest joined">
               <h3>{Icon.check()} You're on the CBS interest list</h3>
-              <p>Joined {fmtDate(joined.joined, { month: "short", day: "numeric" })} with {joined.resumeName}.</p>
+              <p>
+                Joined {fmtDate(joined.joined, { month: "short", day: "numeric" })}
+                {joined.resumeName ? ` with ${joined.resumeName}` : ""}.
+              </p>
               <Link to={`/companies/${c.id}/interest`} className="btn ghost sm" style={{ alignSelf: "flex-start" }}>
                 View or remove
               </Link>
@@ -273,8 +399,8 @@ export default function CompanyPage() {
             <div className="interest">
               <h3>Interested in {c.name}?</h3>
               <p>Join the CBS interest list. CBS can share it with {c.name} as one package. Any student can join, with no screening.</p>
-              <button className="btn" onClick={() => setJoining(true)}>
-                I'm interested: add me to the CBS interest list
+              <button className="btn accent" onClick={() => setJoining(true)}>
+                I'm interested: add me to the list
               </button>
             </div>
           )}
@@ -321,7 +447,7 @@ export default function CompanyPage() {
 
           <div className="panel" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             <h2 style={{ fontSize: 17 }}>Is something wrong?</h2>
-            <p className="small muted">Company and role data are collected weekly with AI from public sources. Tell us if anything is off.</p>
+            <p className="small muted">Roles refresh weekly from {c.name}'s job board; funding comes from the cited source. Tell us if anything is off.</p>
             <button className="btn ghost sm" style={{ alignSelf: "flex-start" }} onClick={() => setFlag({ type: "Company", id: c.id })}>
               {Icon.flag()} Flag something wrong
             </button>
@@ -335,32 +461,38 @@ export default function CompanyPage() {
   );
 }
 
-function RoleRow({ r, onFlag, needsVisa }: { r: Role & { summary?: string }; onFlag: () => void; needsVisa?: boolean }) {
+function RoleRow({ r, onFlag, needsVisa }: { r: Role; onFlag: () => void; needsVisa?: boolean }) {
   const status = roleStatus(r);
-  const mapped = !FN_WORDS[r.functionId]?.test(r.titleAsPosted);
+  const mapped = r.functionId && !FN_WORDS[r.functionId]?.test(r.titleAsPosted);
   return (
     <div className={`role${status === "Unverified" ? " unverified" : ""}`}>
       <div style={{ minWidth: 0 }}>
         <h4>{r.titleAsPosted}</h4>
         <div className="map">
-          {mapped ? `Posted as "${r.titleAsPosted}". Bridge reads it as ${fnName(r.functionId)}.` : fnName(r.functionId)}
+          {r.functionId ? (mapped ? <>Posted as "{r.titleAsPosted.trim()}". Bridge reads it as <b>{fnName(r.functionId)}</b>.</> : fnName(r.functionId)) : "Business role"}
+          {r.location ? ` · ${r.location}` : ""}
         </div>
       </div>
       <div className="right">
         {status === "Live" ? <span className="pill good">Live</span> : <span className="pill grey" title="Not re-verified in the last 14 days">Unverified</span>}
       </div>
-      {r.summary && <p className="sum">{r.summary}</p>}
-      {needsVisa && r.visaStated === "No" && <p className="small" style={{ gridColumn: "1 / -1", color: "var(--crit)" }}>This posting states no visa sponsorship, and you said you need it.</p>}
+      {needsVisa && r.visaStated === "No" && (
+        <p className="small" style={{ gridColumn: "1 / -1", color: "var(--crit)" }}>
+          This posting states no visa sponsorship, and you said you need it.
+        </p>
+      )}
       <div className="terms">
         <span>
           <b>{r.jobType}</b>
         </span>
-        <span>{r.payStated ? `Pay: ${r.payStated}` : "Pay not stated"}</span>
-        <VisaLabel v={r.visaStated} />
-        <ExtLink href={r.postingUrl} sampleNote="Sample role: in the MVP this opens the posting on the company's own careers page.">
-          View posting {Icon.ext()}
-        </ExtLink>
-        <span>Last verified {fmtDate(r.lastVerified, { month: "short", day: "numeric" })}</span>
+        <span title={r.payEvidence ?? undefined}>{r.payStated ? `Pay: ${r.payStated}` : "Pay not stated"}</span>
+        <span title={r.visaEvidence ? `"${r.visaEvidence}"` : "The posting doesn't say"}>
+          <VisaLabel v={r.visaStated} />
+        </span>
+        <ExtLink href={r.postingUrl}>View posting {Icon.ext()}</ExtLink>
+        <span>
+          {r.postedDate ? `Posted ${fmtDate(r.postedDate, { month: "short", day: "numeric" })} · ` : ""}Verified {verifiedLabel(r.lastVerified)}
+        </span>
         <button className="linkbtn small" style={{ color: "var(--muted)" }} onClick={onFlag}>
           Flag
         </button>

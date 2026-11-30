@@ -1,13 +1,18 @@
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useBridge, useToast } from "../lib/store";
-import { FUNCTIONS, fnName } from "../data/helpers";
-import type { JobType, Stage, VisaStated } from "../data/types";
-import { FUNDING_BANDS, UNICORN, fmtMonth, money, stepUp } from "../lib/compute";
-import { SORTS, companyRows, sortForPriority, sortRows } from "../lib/match";
+import { FUNCTIONS, SECTORS, fnName, fnShort } from "../data/helpers";
+import type { Company, JobType, VisaStated } from "../data/types";
+import { FUNDING_BANDS, billions, money, roundDateLabel, stepUp } from "../lib/compute";
+import { SORTS, companyRows, inSectors, sortRows } from "../lib/match";
 import { CompanyLogo, Dialog, Icon, TiePill, VisaLabel } from "../components/ui";
 
-const STAGES: Stage[] = ["Seed", "Series A", "Series B", "Series C", "Series D+"];
+const STAGES: { id: string; label: string; test: (c: Company) => boolean }[] = [
+  { id: "early", label: "Seed to Series B", test: (c) => /seed|series [ab]\b/i.test(c.stage ?? "") },
+  { id: "growth", label: "Series C or D", test: (c) => /series [cd]\b/i.test(c.stage ?? "") },
+  { id: "late", label: "Series E and later", test: (c) => /series [e-z]\b/i.test(c.stage ?? "") },
+  { id: "other", label: "Venture or not reported", test: (c) => !c.stage || /venture/i.test(c.stage) },
+];
 const TYPES: JobType[] = ["Full-time", "Internship", "Part-time"];
 const VISAS: { v: VisaStated; label: string }[] = [
   { v: "Yes", label: "Stated yes" },
@@ -35,8 +40,10 @@ export default function Directory() {
   const types = listParam("type", []);
   const fund = params.get("fund") ?? "";
   const unicorn = params.get("unicorn") === "1";
+  const withPeople = params.get("people") === "1";
+  const sectors = listParam("sec", profile?.sectors ?? []);
   const q = params.get("q") ?? "";
-  const sort = params.get("sort") ?? sortForPriority(profile?.priority);
+  const sort = params.get("sort") ?? "ties";
 
   const set = (entries: Record<string, string | null>) => {
     const next = new URLSearchParams(params);
@@ -54,22 +61,25 @@ export default function Directory() {
     const minRaised = FUNDING_BANDS.find((b) => b.id === fund)?.min ?? 0;
     return sortRows(
       all
-        .filter((x) => !fns.length || fns.some((f) => x.hired.includes(f)))
-        .filter((x) => !stages.length || stages.includes(x.c.stage))
+        // Companies with no public job board stay in: many hire before they post.
+        .filter((x) => !fns.length || !x.c.ats || fns.some((f) => x.hired.includes(f)))
+        .filter((x) => !stages.length || STAGES.some((s) => stages.includes(s.id) && s.test(x.c)))
         .filter((x) => !types.length || types.some((t) => x.types.includes(t)))
         .filter((x) => !visas.length || visas.includes(x.visa))
-        .filter((x) => x.c.totalRaised >= minRaised)
-        .filter((x) => !unicorn || (x.c.lastValuation ?? 0) >= UNICORN)
-        .filter((x) => !ql || [x.c.name, x.c.oneLiner, x.c.sector, x.c.hq, ...x.live.map((r) => r.titleAsPosted), ...x.hired.map(fnName)].join(" ").toLowerCase().includes(ql)),
+        .filter((x) => inSectors(x.c, sectors))
+        .filter((x) => !minRaised || (x.c.totalRaised ?? 0) >= minRaised)
+        .filter((x) => !unicorn || (x.c.valuationB ?? 0) >= 1)
+        .filter((x) => !withPeople || x.ties > 0 || x.peers.length > 0)
+        .filter((x) => !ql || [x.c.name, x.c.oneLiner, x.c.sector, x.c.hq, x.c.investors ?? "", ...x.live.map((r) => r.titleAsPosted), ...x.hired.map(fnName)].join(" ").toLowerCase().includes(ql)),
       sort
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [all, fns.join(), stages.join(), types.join(), visas.join(), fund, unicorn, q, sort]);
+  }, [all, fns.join(), stages.join(), types.join(), visas.join(), sectors.join(), fund, unicorn, withPeople, q, sort]);
 
   const usingTargets = params.get("fn") === null && targets.length > 0;
   const usingVisa = params.get("visa") === null && !!profile?.needsVisa;
-  const nFilters = fns.length + stages.length + types.length + visas.length + (fund ? 1 : 0) + (unicorn ? 1 : 0);
-  const clearAll = () => set({ fn: "any", visa: "any", stage: null, type: null, fund: null, unicorn: null, q: null });
+  const nFilters = fns.length + stages.length + types.length + visas.length + sectors.length + (fund ? 1 : 0) + (unicorn ? 1 : 0) + (withPeople ? 1 : 0);
+  const clearAll = () => set({ fn: "any", visa: "any", sec: "any", stage: null, type: null, fund: null, unicorn: null, people: null, q: null });
 
   const filters = (
     <>
@@ -79,8 +89,30 @@ export default function Directory() {
         </div>
         <div className="chips">
           {FUNCTIONS.map((f) => (
-            <button key={f.id} className="chip" aria-pressed={fns.includes(f.id)} onClick={() => toggle("fn", fns, f.id)}>
-              {f.name}
+            <button key={f.id} className="chip" aria-pressed={fns.includes(f.id)} onClick={() => toggle("fn", fns, f.id)} title={f.definition}>
+              {f.short}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="grp">
+        <div className="sec-title" style={{ margin: 0 }}>
+          People
+        </div>
+        <div className="chips">
+          <button className="chip" aria-pressed={withPeople} onClick={() => set({ people: withPeople ? null : "1" })}>
+            Has CBS people or classmates
+          </button>
+        </div>
+      </div>
+      <div className="grp">
+        <div className="sec-title" style={{ margin: 0 }}>
+          Sector
+        </div>
+        <div className="chips">
+          {SECTORS.map((x) => (
+            <button key={x.id} className="chip" aria-pressed={sectors.includes(x.id)} onClick={() => toggle("sec", sectors, x.id)}>
+              {x.name}
             </button>
           ))}
         </div>
@@ -131,8 +163,8 @@ export default function Directory() {
         </div>
         <div className="chips">
           {STAGES.map((s) => (
-            <button key={s} className="chip" aria-pressed={stages.includes(s)} onClick={() => toggle("stage", stages, s)}>
-              {s}
+            <button key={s.id} className="chip" aria-pressed={stages.includes(s.id)} onClick={() => toggle("stage", stages, s.id)}>
+              {s.label}
             </button>
           ))}
         </div>
@@ -152,7 +184,8 @@ export default function Directory() {
         <div>
           <h1>NYC startups</h1>
           <p>
-            {db.companies.length} high-growth, venture-backed companies. Start from the company, so a role is never missed because of what it's called.
+            {db.companies.length} venture-backed New York companies, {db.roles.length.toLocaleString()} live business roles pulled from their own job boards
+            {db.rolesRefreshedAt ? ` (checked ${new Date(db.rolesRefreshedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })})` : ""}. Start from the company, so a role is never missed because of what it's called.
           </p>
         </div>
       </div>
@@ -213,7 +246,7 @@ export default function Directory() {
                 </button>
               </div>
             )}
-            {rows.map(({ c, ties, best, hired, visa, live, targetRoles }) => {
+            {rows.map(({ c, ties, best, hired, visa, live, targetRoles, peers }) => {
               const saved = !!savedFor(c.id);
               const step = stepUp(c);
               return (
@@ -226,37 +259,39 @@ export default function Directory() {
                           {c.name}
                         </Link>
                       </h3>
-                      <span className="small muted">
-                        {c.lastRoundName} · {fmtMonth(c.lastRoundDate)}
-                      </span>
+                      <span className="small muted">{[c.stage, roundDateLabel(c.lastRoundDate)].filter(Boolean).join(" · ")}</span>
                     </div>
                     <p className="one">{c.oneLiner}</p>
                     <div className="money">
-                      <span>
-                        <b>{money(c.totalRaised)}</b> raised
-                      </span>
-                      <span>
-                        {c.lastValuation ? (
-                          <>
-                            <b>{money(c.lastValuation)}</b> valuation
-                          </>
-                        ) : (
-                          "Valuation undisclosed"
-                        )}
-                      </span>
+                      {c.lastRoundSize ? (
+                        <span>
+                          <b>{money(c.lastRoundSize)}</b> last round
+                        </span>
+                      ) : null}
+                      {c.totalRaised ? (
+                        <span>
+                          <b>{money(c.totalRaised)}</b> raised
+                        </span>
+                      ) : null}
+                      {c.valuationB ? (
+                        <span>
+                          <b>{billions(c.valuationB)}</b> valuation
+                        </span>
+                      ) : null}
                       {step !== null && step >= 1.5 && <span>{step.toFixed(1)}× step-up</span>}
-                      {c.headcountGrowth6m !== null && c.headcountGrowth6m >= 20 && <span>+{c.headcountGrowth6m}% team in 6 months</span>}
                     </div>
                     <div className="tags">
                       {hired.map((f) => (
                         <span key={f} className={`tag${targets.includes(f) ? " mine" : ""}`} title={targets.includes(f) ? "One of your target functions" : undefined}>
-                          {fnName(f)}
+                          {fnShort(f)}
                         </span>
                       ))}
+                      {!c.ats && <span className="tag">No public job board</span>}
                     </div>
                     <div className="meta">
                       <span className="ties">
-                        {Icon.people()} {ties} CBS {ties === 1 ? "tie" : "ties"}
+                        {Icon.people()} {ties} CBS {ties === 1 ? "person" : "people"}
+                        {peers.length ? ` · ${peers.length} ${peers.length === 1 ? "classmate" : "classmates"}` : ""}
                       </span>
                       <VisaLabel v={visa} />
                       <span>
@@ -264,9 +299,11 @@ export default function Directory() {
                           ? `${targetRoles.length} ${targetRoles.length === 1 ? "role" : "roles"} in your functions`
                           : live.length
                             ? `${live.length} open business ${live.length === 1 ? "role" : "roles"}`
-                            : "No business roles posted"}
+                            : c.ats
+                              ? "No NYC business roles posted"
+                              : "Careers page only"}
                       </span>
-                      {best ? <TiePill tie={best.tie} suffix=" for you" /> : <span className="pill none">No warm path yet</span>}
+                      {best ? <TiePill tie={best.tie} suffix=" for you" /> : peers.length ? <span className="pill peer">Classmate path</span> : <span className="pill none">No CBS path yet</span>}
                     </div>
                   </div>
                   <div className="side">

@@ -5,28 +5,38 @@ import { BridgeMark } from "../components/ui";
 
 /** Screen 0: limit access to CBS students. Any Columbia email can enter with a one-time code. */
 export default function SignIn() {
-  const { user, profile, requestCode, verifyCode, pendingCode } = useBridge();
+  const { user, profile, requestCode, verifyCode, authMode } = useBridge();
   const nav = useNavigate();
-  const [email, setEmail] = useState(pendingCode?.email ?? "");
-  const [step, setStep] = useState<"email" | "code">(pendingCode ? "code" : "email");
+  const [email, setEmail] = useState("");
+  const [step, setStep] = useState<"email" | "code">("email");
+  const [devCode, setDevCode] = useState<string | null>(null);
   const [code, setCode] = useState("");
   const [err, setErr] = useState("");
 
   if (user) return <Navigate to={profile ? "/for-you" : "/setup"} replace />;
 
-  const sendCode = (e: React.FormEvent) => {
+  const sendCode = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!COLUMBIA_EMAIL.test(email.trim())) {
       setErr("Use your Columbia email, for example uni27@gsb.columbia.edu or uni@columbia.edu.");
       return;
     }
     setErr("");
-    requestCode(email);
-    setStep("code");
+    if (authMode !== "dev") {
+      // Production: Cloudflare Access emails the code and signs the student in.
+      window.location.href = "/for-you";
+      return;
+    }
+    try {
+      setDevCode(await requestCode(email.trim()));
+      setStep("code");
+    } catch (x) {
+      setErr((x as Error).message);
+    }
   };
-  const check = (e: React.FormEvent) => {
+  const check = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (verifyCode(code)) nav("/setup");
+    if (await verifyCode(email.trim(), code)) nav("/setup");
     else setErr("That code doesn't match. Check the code and try again.");
   };
 
@@ -53,7 +63,7 @@ export default function SignIn() {
             <i>02</i>
             <span>
               <b>Your warmest way in</b>
-              Alumni, people who spoke at your clubs and people from your past employers, ranked by how strong your tie is.
+              CBS people at each company, speakers from your clubs and classmates who worked there, ordered by how strong your tie is.
             </span>
           </li>
           <li>
@@ -95,12 +105,12 @@ export default function SignIn() {
               <div className="eyebrow">Check your inbox</div>
               <h2 style={{ marginTop: 6 }}>Enter the six-digit code</h2>
               <p className="muted" style={{ marginTop: 6 }}>
-                We sent it to <b style={{ color: "var(--ink)" }}>{pendingCode?.email ?? email}</b>.
+                We sent it to <b style={{ color: "var(--ink)" }}>{email}</b>.
               </p>
             </div>
-            {pendingCode && (
+            {devCode && (
               <div className="demo-code">
-                Prototype: no email is sent. Your code is <b>{pendingCode.code}</b>
+                Local development: no email is sent. Your code is <b>{devCode}</b>
               </div>
             )}
             <label className="field">

@@ -2,7 +2,6 @@ import { useEffect, useRef, type ReactNode } from "react";
 import type { Tie } from "../lib/compute";
 import { fmtDate, initials } from "../lib/compute";
 import type { VisaStated } from "../data/types";
-import { useToast } from "../lib/store";
 
 /* ---------- Icons (inline, stroke-based) ---------- */
 const P = { fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
@@ -129,43 +128,39 @@ export function VisaLabel({ v, prefix = "Visa" }: { v: VisaStated; prefix?: stri
   );
 }
 
+const LOGO_HUES = [212, 168, 262, 24, 330, 190, 140, 45];
+/** A monogram tile with a stable color per company, so the directory scans quickly. */
 export function CompanyLogo({ name, size }: { name: string; size?: "sm" }) {
-  return <span className={`logo${size ? " " + size : ""}`} aria-hidden="true">{name.slice(0, 2).toUpperCase()}</span>;
+  let h = 0;
+  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const hue = LOGO_HUES[h % LOGO_HUES.length];
+  const letters = name.replace(/[^A-Za-z0-9 ]/g, "").split(" ").filter(Boolean);
+  const mono = (letters.length > 1 ? letters[0][0] + letters[1][0] : name.slice(0, 2)).toUpperCase();
+  return (
+    <span className={`logo${size ? " " + size : ""}`} aria-hidden="true" style={{ background: `hsl(${hue} 60% 22%)`, color: `hsl(${hue} 85% 82%)`, borderColor: `hsl(${hue} 50% 34%)` }}>
+      {mono}
+    </span>
+  );
 }
 
 export function Avatar({ name, tone }: { name: string; tone?: string }) {
   return <span className={`avatar${tone ? " " + tone : ""}`} aria-hidden="true">{initials(name)}</span>;
 }
 
-/** Sample data points at placeholder URLs, so links explain themselves instead of opening a dead page. */
-export function ExtLink({ href, children, className, sampleNote }: { href: string; children: ReactNode; className?: string; sampleNote: string }) {
-  const toast = useToast();
-  const sample = /example\.com|crunchbase\.com\/organization\/|linkedin\.com\/in\/sample-/.test(href);
+export function ExtLink({ href, children, className, title }: { href: string; children: ReactNode; className?: string; title?: string }) {
   return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noreferrer"
-      className={className}
-      onClick={(e) => {
-        if (sample) {
-          e.preventDefault();
-          toast(sampleNote);
-        }
-      }}
-    >
+    <a href={href} target="_blank" rel="noreferrer" className={className} title={title}>
       {children}
     </a>
   );
 }
 
-export function Source({ href, verified, label = "Source" }: { href: string; verified?: string; label?: string }) {
+/** Every collected fact shows where it came from and when it was last checked. */
+export function Source({ href, verified, label = "Source" }: { href: string | null; verified?: string | null; label?: string }) {
   return (
     <span className="src">
-      <ExtLink href={href} sampleNote="Sample data: in the MVP this opens the public source the fact came from.">
-        {label}
-      </ExtLink>
-      {verified ? ` · Last verified ${fmtDate(verified, { month: "short", day: "numeric" })}` : ""}
+      {href ? <ExtLink href={href}>{label}</ExtLink> : label}
+      {verified ? ` · Last verified ${fmtDate(verified, { month: "short", day: "numeric", year: "numeric" })}` : ""}
     </span>
   );
 }

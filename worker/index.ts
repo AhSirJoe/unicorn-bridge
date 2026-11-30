@@ -262,6 +262,12 @@ on("PUT", "/api/interactions/:id", async ({ req, env, who, params }) => {
   return json({ ok: true });
 });
 
+on("DELETE", "/api/interactions/:id", async ({ env, who, params }) => {
+  const me = await userFor(env, who!.email);
+  await env.DB.prepare("DELETE FROM interaction WHERE id = ? AND user_id = ?").bind(params.id, me.id).run();
+  return json({ ok: true });
+});
+
 on("POST", "/api/interest", async ({ req, env, who }) => {
   const me = await userFor(env, who!.email);
   const form = await req.formData();

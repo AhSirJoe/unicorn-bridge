@@ -1,29 +1,43 @@
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { useBridge } from "../lib/store";
-import { fmtMonth, peopleCards, TIE_RULE, type PersonCardData } from "../lib/compute";
+import { useBridge, type Db } from "../lib/store";
+import { displayTitle, peersAt, peopleAt, roundDateLabel, TIE_RULE, type PersonCardData } from "../lib/compute";
+import { companyRows } from "../lib/match";
+import type { Profile } from "../data/types";
 import { TiePill } from "../components/ui";
-import { NetSvg, TieLegend } from "../components/NetSvg";
+import { NetSvg, TieLegend, type NetGroup } from "../components/NetSvg";
 
 const LABEL_ORDER = { Strong: 3, Warm: 2, Light: 1, None: 0 } as const;
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-/** Requirement 6: the student at the center, the companies they connect to, and the warm intros they can reach for each. */
+/** Companies with a path for this student, as map groups. Ordered by the student's own tie strength (never shown to anyone else). */
+export function mapGroups(db: Db, profile: Profile | null, opts: { minStrength: number; onlyIds?: Set<string>; hiringOnly?: boolean; limit: number }): NetGroup[] {
+  return companyRows(db, profile)
+    .filter((r) => !opts.onlyIds || opts.onlyIds.has(r.c.id))
+    .filter((r) => !opts.hiringOnly || r.targetRoles.length > 0)
+    .map((r) => {
+      const peerNodes = [
+        ...peopleAt(r.c.id, db, ["peer"]).map(({ person, position }) => ({ key: person.id, name: person.name, title: displayTitle(person, position), personId: person.id })),
+        ...peersAt(r.c, db.peers).map((p) => ({ key: p.userId, name: p.name, title: `Worked at ${r.c.name}` })),
+      ];
+      return { c: r.c, cards: r.cards.filter((p) => p.tie.strength >= opts.minStrength).slice(0, 5), peers: peerNodes, roles: r.targetRoles.length };
+    })
+    .filter((g) => g.cards.length || g.peers.length)
+    .sort((a, b) => (b.cards[0]?.tie.strength ?? 2) - (a.cards[0]?.tie.strength ?? 2) || b.cards.length + b.peers.length - (a.cards.length + a.peers.length) || a.c.name.localeCompare(b.c.name))
+    .slice(0, opts.limit);
+}
+
+/** Requirement 6: you at the center, the CBS people you can reach, and the companies they open. */
 export default function NetworkMap() {
   const { db, profile, mySaved } = useBridge();
   const [params, setParams] = useSearchParams();
-  const [scope, setScope] = useState<"all" | "pipeline">(params.get("scope") === "all" || !mySaved.length ? "all" : "pipeline");
-  const [minStrength, setMin] = useState<1 | 2 | 3>(params.get("min") === "3" ? 3 : 1);
+  const [scope, setScope] = useState<"hiring" | "all" | "pipeline">((params.get("scope") as "hiring" | "all" | "pipeline") ?? "hiring");
+  const [minStrength, setMin] = useState<1 | 2 | 3>(params.get("min") === "1" ? 1 : params.get("min") === "3" ? 3 : 2);
   const [sel, setSel] = useState<string | null>(null);
 
   const savedIds = useMemo(() => new Set(mySaved.map((s) => s.companyId)), [mySaved]);
   const groups = useMemo(
-    () =>
-      db.companies
-        .filter((c) => scope === "all" || savedIds.has(c.id))
-        .map((c) => ({ c, cards: peopleCards(c.id, profile, db).filter((p) => p.tie.strength >= minStrength).slice(0, 4) }))
-        .filter((g) => minStrength === 1 || g.cards.length)
-        .sort((a, b) => (b.cards[0]?.tie.strength ?? 0) - (a.cards[0]?.tie.strength ?? 0) || b.cards.length - a.cards.length || a.c.name.localeCompare(b.c.name)),
+    () => mapGroups(db, profile, { minStrength, onlyIds: scope === "pipeline" ? savedIds : undefined, hiringOnly: scope === "hiring", limit: 18 }),
     [db, profile, scope, minStrength, savedIds]
   );
 
@@ -34,22 +48,25 @@ export default function NetworkMap() {
   };
 
   const all = groups.flatMap((g) => g.cards.map((p) => ({ ...p, company: g.c })));
+  const peers = groups.reduce((n, g) => n + g.peers.length, 0);
   const counts = { Strong: all.filter((p) => p.tie.label === "Strong").length, Warm: all.filter((p) => p.tie.label === "Warm").length, Light: all.filter((p) => p.tie.label === "Light").length };
-  const top = [...all].sort((a, b) => b.tie.strength - a.tie.strength || a.msgs7 - b.msgs7).slice(0, 5);
+  const top = [...all].sort((a, b) => b.tie.strength - a.tie.strength || Number(a.busy) - Number(b.busy)).slice(0, 5);
   const selected = groups.find((g) => g.c.id === sel);
-  const reached = groups.filter((g) => g.cards.length).length;
 
   return (
     <>
       <div className="page-head">
         <div>
-          <h1>Network map</h1>
-          <p>You're in the center. The inner ring is the CBS people you can reach, colored by tie strength. The outer ring is the companies they can open.</p>
+          <h1>Your network map</h1>
+          <p>You're in the center. The closer a person sits, the stronger your tie. The outer ring is the companies they can open for you.</p>
         </div>
       </div>
 
-      <div className="toolbar" style={{ gap: 14 }}>
+      <div className="toolbar" style={{ gap: 14, flexWrap: "wrap" }}>
         <div className="seg" role="group" aria-label="Which companies">
+          <button aria-pressed={scope === "hiring"} onClick={() => setScope("hiring")}>
+            Hiring in your functions
+          </button>
           <button aria-pressed={scope === "pipeline"} onClick={() => setScope("pipeline")}>
             My pipeline ({mySaved.length})
           </button>
@@ -76,10 +93,10 @@ export default function NetworkMap() {
             <div className="empty" style={{ margin: 20 }}>
               {scope === "pipeline" ? (
                 <>
-                  Your pipeline is empty. Save companies from the <Link to="/companies">directory</Link>, or switch to All companies.
+                  Your pipeline is empty. Save companies from the <Link to="/companies">directory</Link>, or switch to another view.
                 </>
               ) : (
-                "No ties at this strength yet. Try All ties."
+                "No ties at this strength yet. Try All ties, or add clubs and past employers in your set-up."
               )}
             </div>
           ) : (
@@ -97,15 +114,13 @@ export default function NetworkMap() {
                   {selected.c.oneLiner}
                 </p>
                 <div className="facts" style={{ marginTop: 6 }}>
-                  <span>{selected.c.stage}</span>
-                  <span>Last round {fmtMonth(selected.c.lastRoundDate)}</span>
+                  {selected.c.stage && <span>{selected.c.stage}</span>}
+                  {selected.c.lastRoundDate && <span>Last round {roundDateLabel(selected.c.lastRoundDate)}</span>}
+                  <span>{plural(selected.roles, "role", "roles")} for you</span>
                 </div>
               </div>
-              {selected.cards.length ? (
-                <PathList items={selected.cards} onOpen={openPerson} />
-              ) : (
-                <p className="small muted">No CBS path at this strength. Try All ties, or join the company's interest list.</p>
-              )}
+              {selected.cards.length ? <PathList items={selected.cards} onOpen={openPerson} /> : <p className="small muted">Only classmates here at this strength.</p>}
+              {selected.peers.length > 0 && <p className="small muted">{plural(selected.peers.length, "classmate", "classmates")} worked here.</p>}
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                 <Link to={`/companies/${selected.c.id}`} className="btn sm">
                   Open company page
@@ -118,12 +133,13 @@ export default function NetworkMap() {
           ) : (
             <>
               <h2 style={{ fontSize: 20 }}>
-                {plural(all.length, "person", "people")} into {plural(reached, "company", "companies")}
+                {plural(all.length + peers, "person", "people")} into {plural(groups.length, "company", "companies")}
               </h2>
               <div className="tags">
                 <span className="pill strong">{counts.Strong} strong</span>
                 <span className="pill warm">{counts.Warm} warm</span>
-                <span className="pill light">{counts.Light} light</span>
+                {minStrength === 1 && <span className="pill light">{counts.Light} light</span>}
+                {peers > 0 && <span className="pill peer">{peers} classmates</span>}
               </div>
               {top.length > 0 && (
                 <div>
@@ -150,7 +166,7 @@ export function PathList({ items, onOpen, showCompany }: { items: (PersonCardDat
       {[...items]
         .sort((a, b) => LABEL_ORDER[b.tie.label] - LABEL_ORDER[a.tie.label])
         .map((p) => {
-          const reason = p.tie.reasons.find((r) => r.relevant) ?? p.tie.reasons[0];
+          const reason = p.tie.reasons[0];
           return (
             <button key={p.person.id} className="card" style={{ textAlign: "left", padding: "10px 12px", display: "flex", flexDirection: "column", gap: 4 }} onClick={() => onOpen(p.person.id)}>
               <span style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center" }}>
@@ -158,7 +174,7 @@ export function PathList({ items, onOpen, showCompany }: { items: (PersonCardDat
                 <TiePill tie={p.tie} />
               </span>
               <span className="small" style={{ color: "var(--ink-2)" }}>
-                {p.position.title}
+                {displayTitle(p.person, p.position)}
                 {showCompany && p.company ? `, ${p.company.name}` : ""}
               </span>
               {reason && <span className="small muted">{reason.text}</span>}
