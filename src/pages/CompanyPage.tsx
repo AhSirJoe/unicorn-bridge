@@ -168,7 +168,15 @@ export default function CompanyPage() {
               <div>
                 <div className="k">Valuation (reported)</div>
                 <div className="v">{c.valuationB ? billions(c.valuationB) : "Undisclosed"}</div>
-                <div className="s">{val ? `Up from ${billions(val.from)}${val.since ? ` in ${roundDateLabel(val.since)}` : ""}` : c.valuationB ? "As reported" : "No source states one"}</div>
+                <div className="s">
+                  {val ? `Up from ${billions(val.from)}${val.since ? ` in ${roundDateLabel(val.since)}` : ""}` : c.valuationB ? (c.valuationDate ? `As of ${roundDateLabel(c.valuationDate)}` : "As reported") : "Not disclosed by the company"}
+                  {c.valuationSourceUrl && (
+                    <>
+                      {" · "}
+                      <ExtLink href={c.valuationSourceUrl}>source</ExtLink>
+                    </>
+                  )}
+                </div>
               </div>
               <div>
                 <div className="k">Total raised</div>
@@ -203,7 +211,7 @@ export default function CompanyPage() {
                   {val
                     ? `valuation, ${billions(val.from)} → ${billions(val.to)}`
                     : step
-                      ? `step-up from the prior round (${money(c.priorRoundSize!)} → ${money(c.lastRoundSize!)})`
+                      ? `step-up from the ${c.priorRoundLabel ?? "prior round"}${c.priorRoundDate ? ` (${roundDateLabel(c.priorRoundDate)})` : ""}: ${money(c.priorRoundSize!)} → ${money(c.lastRoundSize!)}`
                       : "step-up: prior round not on record"}
                 </div>
               </div>

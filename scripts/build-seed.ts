@@ -44,16 +44,16 @@ for (const o of read(join(curDir, "show_overrides.csv"))) {
 }
 
 // Company and role fixes
-for (const f of read(join(curDir, "company_fixes.csv"))) {
+// Later files win: hand fixes, then Launchpad's researched rounds, then new research (each with its source).
+const companyFixes = [...read(join(curDir, "company_fixes.csv")), ...read(join(curDir, "company_fixes_launchpad.csv")), ...read(join(curDir, "company_fixes_research.csv"))];
+for (const f of companyFixes) {
   const c = Company.find((x) => x.company_id === f.company_id);
   if (!c) throw new Error(`company_fixes: unknown ${f.company_id}`);
   c[f.field] = f.value;
   changes.push(`Company ${f.company_id} (${c.name}): ${f.field} = "${f.value}" (${f.reason})`);
 }
-for (const c of Company) {
-  c.prior_valuation_busd ??= "";
-  c.prior_valuation_date ??= "";
-}
+const FUNDING_EXTRA = ["prior_valuation_busd", "prior_valuation_date", "valuation_date", "valuation_source_url", "prior_round_label", "prior_round_date", "prior_round_source_url"];
+for (const c of Company) for (const k of FUNDING_EXTRA) c[k] ??= "";
 for (const f of read(join(curDir, "role_fixes.csv"))) {
   const r = Role.find((x) => x.role_id === f.role_id);
   if (!r) throw new Error(`role_fixes: unknown ${f.role_id}`);

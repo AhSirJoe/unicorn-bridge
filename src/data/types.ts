@@ -59,6 +59,11 @@ export interface Company {
   valuationB: number | null; // reported, USD billions
   priorValuationB: number | null;
   priorValuationDate: string | null;
+  valuationDate: string | null;
+  valuationSourceUrl: string | null;
+  priorRoundLabel: string | null;
+  priorRoundDate: string | null;
+  priorRoundSourceUrl: string | null;
   sourceUrl: string;
   dataSource: string;
   lastVerified: ISODate;

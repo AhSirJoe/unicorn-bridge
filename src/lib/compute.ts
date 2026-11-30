@@ -48,6 +48,7 @@ export const FUNDING_BANDS = [
 /** "2026-10" → Oct 2026; "2026-Q1" → Q1 2026. */
 export function roundDateLabel(d: string | null) {
   if (!d) return "";
+  if (/^\d{4}$/.test(d)) return d;
   const q = d.match(/^(\d{4})-Q([1-4])$/);
   if (q) return `Q${q[2]} ${q[1]}`;
   const m = d.match(/^(\d{4})-(\d{2})/);
