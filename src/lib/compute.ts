@@ -10,7 +10,7 @@
  */
 import type { Affiliation, Company, Peer, Person, Position, Profile, Role, VisaStated } from "../data/types";
 import type { Db } from "./store";
-import { clubShort, employerDisplay, employerKey, fnName } from "../data/helpers";
+import { CLUBS, clubShort, employerDisplay, employerKey, fnName } from "../data/helpers";
 
 export const DAY = 86_400_000;
 export const UNVERIFIED_AFTER_DAYS = 14;
@@ -163,7 +163,13 @@ export function tieFor(person: Person, position: Position, profile: Profile | nu
   if (sameFunction) reasons.push({ kind: "function", text: `Works in ${fnName(person.functionId!)}, a function you're targeting` });
   if (position.kind === "cbs") reasons.push({ kind: "cbs", text: isVerifiedCbs(person) ? `${cbsLabel(person)}` : "Listed on LinkedIn as CBS-affiliated" });
   for (const a of events.filter((x) => !sharedClubs.includes(x)))
-    reasons.push({ kind: "speaker", text: `Spoke at ${a.club ? `a ${clubShort(a.club)} event` : "CBS"}: ${a.eventName}${a.eventDate ? ` (${monthYear(a.eventDate)})` : ""}` });
+    {
+      // "Spoke at a Tech Club event: …" for clubs; campus events read as their own name ("Spoke at CBS AlleyCon 2026").
+      const when = a.eventDate ? ` (${monthYear(a.eventDate)})` : "";
+      const isClub = !!a.club && CLUBS.some((c) => c.id === a.club);
+      const name = a.eventName ? (/info session|visit|panel|talk|dinner|trek/i.test(a.eventName) && !/^the /i.test(a.eventName) ? `the ${a.eventName}` : a.eventName) : "a CBS event";
+      reasons.push({ kind: "speaker", text: isClub ? `Spoke at a ${clubShort(a.club!)} event: ${a.eventName}${when}` : `Spoke at ${name}${when}` });
+    }
   const primary = KIND_ORDER.find((k) => reasons.some((r) => r.kind === k)) ?? null;
   return { cbsLink, sharedGround, strength, label, reasons, primary, sharedEmployers, sharedClubs, sameFunction, events };
 }
@@ -297,6 +303,6 @@ export function thisWeekRange(now = new Date()) {
 /** The one-line CBS label on a card. */
 export function cbsLine(d: Pick<PersonCardData, "person" | "position">) {
   if (d.position.kind === "peer") return "Current CBS student";
-  if (d.position.kind === "speaker") return "Spoke at a CBS event";
+  if (d.position.kind === "speaker") return d.person.cbsProgram && /^columbia\b/i.test(d.person.cbsProgram) ? `${cbsLabel(d.person)} · spoke at a CBS event` : "Spoke at a CBS event";
   return cbsLabel(d.person);
 }

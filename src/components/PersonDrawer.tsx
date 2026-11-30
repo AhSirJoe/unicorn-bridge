@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useBridge, useToast } from "../lib/store";
-import { addBusinessDaysISO, cbsLabel, displayTitle, fmtDate, isAwayFromNyc, isVerifiedCbs, liveRoles, tieFor } from "../lib/compute";
+import { addBusinessDaysISO, cbsLabel, cbsLine, displayTitle, fmtDate, isAwayFromNyc, isVerifiedCbs, liveRoles, tieFor } from "../lib/compute";
 import { DRAFT_VARIANTS, LINKEDIN_LIMIT, draftLinkedInNote, draftMessage } from "../lib/draft";
 import type { InteractionType } from "../data/types";
 import { Avatar, Drawer, ExtLink, Source, TiePill, tieClass } from "./ui";
@@ -97,7 +97,7 @@ export default function PersonDrawer({ personId }: { personId: string }) {
                 </Link>
               </div>
               <div className="small muted" style={{ marginTop: 2 }}>
-                {peer ? "Current CBS student (classmate)" : position.kind === "speaker" ? "Spoke at a CBS event" : isVerifiedCbs(person) ? cbsLabel(person) : "Listed on LinkedIn as CBS-affiliated"}
+                {peer ? "Current CBS student (classmate)" : position.kind === "speaker" ? cbsLine({ person, position }) : isVerifiedCbs(person) ? cbsLabel(person) : "Listed on LinkedIn as CBS-affiliated"}
                 {person.location && isAwayFromNyc(person) ? ` · Based in ${person.location}` : ""}
               </div>
               <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 8, flexWrap: "wrap" }}>
