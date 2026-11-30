@@ -1,7 +1,8 @@
 import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useBridge, useToast } from "../lib/store";
-import { Dialog, Icon } from "./ui";
+import { Dialog } from "./ui";
+import { Icon } from "./icons";
 
 /** Requirement 10: join a company's CBS interest list with a resume. Any student can join, with no screening. */
 export default function InterestDialog({ companyId, onClose }: { companyId: string; onClose: () => void }) {

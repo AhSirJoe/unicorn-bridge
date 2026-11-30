@@ -3,6 +3,7 @@
  * the For You list. Sorts use one stated fact each; nothing here scores companies or ranks students.
  */
 import type { Company, Peer, Profile, Role } from "../data/types";
+import type { NetGroup } from "../components/NetSvg";
 import { SECTORS } from "../data/helpers";
 import {
   cbsTieCount,
@@ -10,7 +11,9 @@ import {
   jobTypes,
   liveRoles,
   newRoles30d,
+  displayTitle,
   peersAt,
+  peopleAt,
   peopleCards,
   roundDateValue,
   visaRollup,
@@ -100,4 +103,21 @@ export function forYou(rows: CompanyRow[], profile: Profile | null): Door[] {
     .filter((r) => inSectors(r.c, profile?.sectors ?? []))
     .sort((a, b) => roundTime(b.c) - roundTime(a.c) || a.c.name.localeCompare(b.c.name))
     .map((row) => ({ row, person: row.cards.find((p) => !p.busy && p.tie.strength >= 2) ?? row.best! }));
+}
+
+/** Companies with a path for this student, as map groups. Ordered by the student's own tie strength (never shown to anyone else). */
+export function mapGroups(db: Db, profile: Profile | null, opts: { minStrength: number; onlyIds?: Set<string>; hiringOnly?: boolean; limit: number; perCompany?: number }): NetGroup[] {
+  return companyRows(db, profile)
+    .filter((r) => !opts.onlyIds || opts.onlyIds.has(r.c.id))
+    .filter((r) => !opts.hiringOnly || r.targetRoles.length > 0)
+    .map((r) => {
+      const peerNodes = [
+        ...peopleAt(r.c.id, db, ["peer"]).map(({ person, position }) => ({ key: person.id, name: person.name, title: displayTitle(person, position), personId: person.id })),
+        ...peersAt(r.c, db.peers).map((p) => ({ key: p.userId, name: p.name, title: `Worked at ${r.c.name}` })),
+      ];
+      return { c: r.c, cards: r.cards.filter((p) => p.tie.strength >= opts.minStrength).slice(0, opts.perCompany ?? 5), peers: peerNodes, roles: r.targetRoles.length };
+    })
+    .filter((g) => g.cards.length || g.peers.length)
+    .sort((a, b) => (b.cards[0]?.tie.strength ?? 2) - (a.cards[0]?.tie.strength ?? 2) || b.cards.length + b.peers.length - (a.cards.length + a.peers.length) || a.c.name.localeCompare(b.c.name))
+    .slice(0, opts.limit);
 }

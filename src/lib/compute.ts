@@ -169,14 +169,13 @@ export function tieFor(person: Person, position: Position, profile: Profile | nu
 }
 
 export const TIE_RULE = {
-  summary:
-    "Tie strength adds how the person connects to CBS (CBS-affiliated 2, CBS speaker 1) and what you share (a past employer 2, a club they spoke at that you're in 1, the function you're targeting 1; up to 2).",
+  summary: "Ties are stronger when the person is CBS (not just a CBS speaker) and when you share something: a past employer, a club they spoke at, or the function you're targeting.",
   levels: [
-    { label: "Strong", points: "3–4 points", example: "a CBS person in the function you want, or from your past employer" },
-    { label: "Warm", points: "2 points", example: "a CBS person, or a speaker at a club you're in" },
-    { label: "Light", points: "1 point", example: "a CBS speaker with nothing else in common" },
+    { label: "Strong", example: "CBS, and you share an employer, a club or your target function" },
+    { label: "Warm", example: "CBS, or a speaker at a club you're in" },
+    { label: "Light", example: "spoke at CBS, nothing else in common yet" },
   ],
-  order: "People are ordered by tie strength for you. At equal strength: a shared club first, then a shared employer, then your function.",
+  order: "People are ordered by how strong the tie is for you.",
   sources: "CBS affiliation comes from LinkedIn's CBS school filter; class years are shown where we checked them. Speaker ties come from CBS event listings. Anyone listed can ask to be removed.",
 } as const;
 
@@ -283,4 +282,11 @@ export function verifiedLabel(iso: string | null) {
 }
 export function thisWeekRange(now = new Date()) {
   return { start: new Date(now.getTime() - 7 * DAY), end: new Date(now.getTime() + 60_000) };
+}
+
+/** The one-line CBS label on a card. */
+export function cbsLine(d: Pick<PersonCardData, "person" | "position">) {
+  if (d.position.kind === "peer") return "Current CBS student";
+  if (d.position.kind === "speaker") return "Spoke at a CBS event";
+  return cbsLabel(d.person);
 }

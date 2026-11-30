@@ -1,8 +1,9 @@
 import { useSearchParams } from "react-router-dom";
 import type { PersonCardData } from "../lib/compute";
-import { cbsLabel, displayTitle, fmtDate, isAwayFromNyc } from "../lib/compute";
+import { cbsLine, displayTitle, fmtDate, isAwayFromNyc } from "../lib/compute";
 import { useBridge } from "../lib/store";
-import { Avatar, ExtLink, Icon, TiePill, tieClass } from "./ui";
+import { Avatar, ExtLink, TiePill, tieClass } from "./ui";
+import { Icon } from "./icons";
 
 /** A suggestion, not a count: shown when a contact passes the CMC's weekly threshold. */
 export function BusyTag() {
@@ -13,11 +14,6 @@ export function BusyTag() {
   );
 }
 
-export function cbsLine(d: Pick<PersonCardData, "person" | "position">) {
-  if (d.position.kind === "peer") return "Current CBS student";
-  if (d.position.kind === "speaker") return "Spoke at a CBS event";
-  return cbsLabel(d.person);
-}
 
 /** Requirement 5: name, title, CBS affiliation, why they relate to me, LinkedIn link, source and date. */
 export default function PersonCard({ data }: { data: PersonCardData }) {

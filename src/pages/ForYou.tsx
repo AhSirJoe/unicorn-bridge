@@ -3,11 +3,11 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useBridge } from "../lib/store";
 import { fnName } from "../data/helpers";
 import { billions, displayTitle, money, roundDateLabel, verifiedLabel } from "../lib/compute";
-import { companyRows, forYou } from "../lib/match";
-import { Avatar, CompanyLogo, Icon, TiePill, tieClass, VisaLabel } from "../components/ui";
+import { companyRows, forYou, mapGroups } from "../lib/match";
+import { Avatar, CompanyLogo, TiePill, tieClass, VisaLabel } from "../components/ui";
+import { Icon } from "../components/icons";
 import { NetSvg } from "../components/NetSvg";
 import { BusyTag } from "../components/PersonCard";
-import { mapGroups } from "./NetworkMap";
 
 /** The first screen after set-up: companies hiring in your functions where someone there has a warm or strong tie to you. */
 export default function ForYou() {

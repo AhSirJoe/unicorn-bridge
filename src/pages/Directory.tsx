@@ -5,7 +5,8 @@ import { FUNCTIONS, SECTORS, fnName, fnShort } from "../data/helpers";
 import type { Company, JobType, VisaStated } from "../data/types";
 import { FUNDING_BANDS, billions, money, roundDateLabel, stepUp } from "../lib/compute";
 import { SORTS, companyRows, inSectors, sortRows } from "../lib/match";
-import { CompanyLogo, Dialog, Icon, TiePill, VisaLabel } from "../components/ui";
+import { CompanyLogo, Dialog, TiePill, VisaLabel } from "../components/ui";
+import { Icon } from "../components/icons";
 
 const STAGES: { id: string; label: string; test: (c: Company) => boolean }[] = [
   { id: "early", label: "Seed to Series B", test: (c) => /seed|series [ab]\b/i.test(c.stage ?? "") },

@@ -23,7 +23,8 @@ import {
   valuationChange,
   verifiedLabel,
 } from "../lib/compute";
-import { Avatar, CompanyLogo, ExtLink, Icon, Source, VisaLabel } from "../components/ui";
+import { Avatar, CompanyLogo, ExtLink, Source, VisaLabel } from "../components/ui";
+import { Icon } from "../components/icons";
 import PersonCard from "../components/PersonCard";
 import FlagDialog from "../components/FlagDialog";
 import InterestDialog from "../components/InterestDialog";

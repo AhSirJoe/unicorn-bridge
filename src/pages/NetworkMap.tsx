@@ -1,31 +1,14 @@
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { useBridge, type Db } from "../lib/store";
-import { displayTitle, peersAt, peopleAt, roundDateLabel, TIE_RULE, type PersonCardData } from "../lib/compute";
-import { companyRows } from "../lib/match";
-import type { Profile } from "../data/types";
+import { useBridge } from "../lib/store";
+import {displayTitle, roundDateLabel, TIE_RULE, type PersonCardData} from "../lib/compute";
+import { mapGroups } from "../lib/match";
 import { TiePill } from "../components/ui";
-import { NetSvg, TieLegend, type NetGroup } from "../components/NetSvg";
+import { NetSvg, TieLegend } from "../components/NetSvg";
 
 const LABEL_ORDER = { Strong: 3, Warm: 2, Light: 1, None: 0 } as const;
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-/** Companies with a path for this student, as map groups. Ordered by the student's own tie strength (never shown to anyone else). */
-export function mapGroups(db: Db, profile: Profile | null, opts: { minStrength: number; onlyIds?: Set<string>; hiringOnly?: boolean; limit: number; perCompany?: number }): NetGroup[] {
-  return companyRows(db, profile)
-    .filter((r) => !opts.onlyIds || opts.onlyIds.has(r.c.id))
-    .filter((r) => !opts.hiringOnly || r.targetRoles.length > 0)
-    .map((r) => {
-      const peerNodes = [
-        ...peopleAt(r.c.id, db, ["peer"]).map(({ person, position }) => ({ key: person.id, name: person.name, title: displayTitle(person, position), personId: person.id })),
-        ...peersAt(r.c, db.peers).map((p) => ({ key: p.userId, name: p.name, title: `Worked at ${r.c.name}` })),
-      ];
-      return { c: r.c, cards: r.cards.filter((p) => p.tie.strength >= opts.minStrength).slice(0, opts.perCompany ?? 5), peers: peerNodes, roles: r.targetRoles.length };
-    })
-    .filter((g) => g.cards.length || g.peers.length)
-    .sort((a, b) => (b.cards[0]?.tie.strength ?? 2) - (a.cards[0]?.tie.strength ?? 2) || b.cards.length + b.peers.length - (a.cards.length + a.peers.length) || a.c.name.localeCompare(b.c.name))
-    .slice(0, opts.limit);
-}
 
 /** Requirement 6: you at the center, the CBS people you can reach, and the companies they open. */
 export default function NetworkMap() {
@@ -116,11 +99,35 @@ export default function NetworkMap() {
                 <div className="facts" style={{ marginTop: 6 }}>
                   {selected.c.stage && <span>{selected.c.stage}</span>}
                   {selected.c.lastRoundDate && <span>Last round {roundDateLabel(selected.c.lastRoundDate)}</span>}
-                  <span>{plural(selected.roles, "role", "roles")} for you</span>
+                  <span>{plural(selected.roles, "open role", "open roles")} in your functions</span>
                 </div>
               </div>
-              {selected.cards.length ? <PathList items={selected.cards} onOpen={openPerson} /> : <p className="small muted">Only classmates here at this strength.</p>}
-              {selected.peers.length > 0 && <p className="small muted">{plural(selected.peers.length, "classmate", "classmates")} worked here.</p>}
+              {selected.cards.length > 0 && <PathList items={selected.cards} onOpen={openPerson} />}
+              {selected.peers.length > 0 && (
+                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                  <div className="sec-title" style={{ margin: 0 }}>
+                    Classmates who worked here
+                  </div>
+                  {selected.peers.map((p) => (
+                    <button
+                      key={p.key}
+                      className="card"
+                      style={{ textAlign: "left", padding: "10px 12px", display: "flex", flexDirection: "column", gap: 2 }}
+                      onClick={() => p.personId && openPerson(p.personId)}
+                      disabled={!p.personId}
+                    >
+                      <span style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center" }}>
+                        <b>{p.name}</b>
+                        <span className="pill peer">Classmate</span>
+                      </span>
+                      <span className="small" style={{ color: "var(--ink-2)" }}>
+                        {p.title}
+                      </span>
+                      <span className="small muted">{p.personId ? "The easiest first ask: draft a quick note" : "Opted in to be asked; find them in the CBS directory"}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                 <Link to={`/companies/${selected.c.id}`} className="btn sm">
                   Open company page

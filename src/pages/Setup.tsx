@@ -2,7 +2,8 @@ import { useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, useBridge, useToast } from "../lib/store";
 import { CLUBS, EMPLOYERS, FUNCTIONS, SECTORS, employerKey, employersInText } from "../data/helpers";
-import { BridgeMark, Icon } from "../components/ui";
+import { BridgeMark } from "../components/ui";
+import { Icon } from "../components/icons";
 import { peopleCards } from "../lib/compute";
 import type { JobType, Profile } from "../data/types";
 

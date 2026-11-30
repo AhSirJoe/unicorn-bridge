@@ -2,7 +2,8 @@ import { useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { useBridge, useToast } from "../lib/store";
 import { fmtDate } from "../lib/compute";
-import { CompanyLogo, Icon } from "../components/ui";
+import { CompanyLogo } from "../components/ui";
+import { Icon } from "../components/icons";
 import InterestDialog from "../components/InterestDialog";
 
 /** Screen 4: interest list confirmation. */

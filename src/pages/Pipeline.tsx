@@ -3,7 +3,8 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useBridge, useToast } from "../lib/store";
 import { INTERACTION_TYPES, PIPELINE_STAGES, type InteractionType, type PipelineStage } from "../data/types";
 import { addDaysISO, fmtDate, peopleAt, peopleCards, relDays, thisWeekRange, todayISO } from "../lib/compute";
-import { CompanyLogo, Icon, TiePill } from "../components/ui";
+import { CompanyLogo, TiePill } from "../components/ui";
+import { Icon } from "../components/icons";
 
 /** Screen 3: track the search in one place. */
 export default function Pipeline() {

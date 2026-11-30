@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useBridge } from "./lib/store";
-import { BridgeMark, Icon } from "./components/ui";
+import { BridgeMark } from "./components/ui";
+import { Icon } from "./components/icons";
 import PersonDrawer from "./components/PersonDrawer";
 import SignIn from "./pages/SignIn";
 import Setup from "./pages/Setup";

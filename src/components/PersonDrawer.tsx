@@ -4,7 +4,8 @@ import { useBridge, useToast } from "../lib/store";
 import { addDaysISO, cbsLabel, displayTitle, fmtDate, isAwayFromNyc, isVerifiedCbs, liveRoles, tieFor } from "../lib/compute";
 import { DRAFT_VARIANTS, LINKEDIN_LIMIT, draftLinkedInNote, draftMessage } from "../lib/draft";
 import type { InteractionType } from "../data/types";
-import { Avatar, Drawer, ExtLink, Icon, Source, TiePill, tieClass } from "./ui";
+import { Avatar, Drawer, ExtLink, Source, TiePill, tieClass } from "./ui";
+import { Icon } from "./icons";
 import { BusyTag } from "./PersonCard";
 import InterestDialog from "./InterestDialog";
 

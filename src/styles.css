@@ -340,41 +340,10 @@ main { padding: 24px 0 80px; min-height: calc(100vh - var(--bar-h) - 60px); }
 
 /* ---------- Network map ---------- */
 .netgrid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; }
-.netbox { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 8px; }
-svg.net { display: block; width: 100%; height: auto; }
-.net text { font-family: var(--body); fill: var(--ink); }
-.net .lbl { font-size: 15px; font-weight: 600; }
-.net .sub { font-size: 11.5px; fill: var(--muted); font-family: var(--mono); }
-.net .ring { fill: none; stroke: var(--line); stroke-dasharray: 3 6; }
-.net .ringlbl { font-size: 10.5px; fill: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; font-family: var(--body); }
-.net line { stroke-linecap: round; }
-.net line.strong { stroke: var(--strong); stroke-width: 3.4; }
-.net line.warm { stroke: var(--warm); stroke-width: 2.2; }
-.net line.light { stroke: var(--light); stroke-width: 1.3; stroke-dasharray: 4 4; }
-.net line.ps { stroke: var(--line-2); stroke-width: 1.2; }
-.net g.n { cursor: pointer; }
-.net g.n:focus, .net g.n:focus-visible { outline: none; }
-.net g.n:focus-visible > circle:not(.halo):not(.haloring) { stroke-width: 3.5; }
-.net .p circle { fill: var(--surface); stroke-width: 2; }
-.net .p.strong circle { stroke: var(--strong); fill: var(--strong-soft); }
-.net .p.warm circle { stroke: var(--warm); fill: var(--warm-soft); }
-.net .p.light circle { stroke: var(--light); fill: var(--light-soft); }
-.net .p text { font-size: 10.5px; font-weight: 600; text-anchor: middle; pointer-events: none; }
-.net .p.hot circle { stroke-dasharray: 3 2; }
-.net .s circle { stroke-width: 2; transition: stroke-width 0.15s; }
-.net .s.saved circle { stroke: var(--accent) !important; stroke-width: 3.5; }
-.net .s .ini { fill: var(--surface); font-size: 12px; font-weight: 600; text-anchor: middle; font-family: var(--mono); pointer-events: none; }
-.net .you circle { fill: var(--ink); }
-.net .you text { fill: var(--surface); font-weight: 700; font-size: 15px; text-anchor: middle; font-family: var(--display); }
-.net .dim { opacity: 0.12; transition: opacity 0.2s; }
+.netbox { background: radial-gradient(120% 90% at 50% 45%, color-mix(in srgb, var(--accent) 6%, var(--surface)) 0%, var(--surface) 70%); border: 1px solid var(--line); border-radius: 16px; padding: 8px; box-shadow: var(--shadow); }
 .legend { display: flex; flex-direction: column; gap: 8px; font-size: 13.5px; }
 .legend div { display: flex; align-items: center; gap: 10px; }
 .legend i { display: inline-block; width: 34px; flex: none; }
-.legend i.l3 { border-top: 3.4px solid var(--strong); }
-.legend i.l2 { border-top: 2.2px solid var(--warm); }
-.legend i.l1 { border-top: 1.4px dashed var(--light); }
-.legend i.cs { width: 16px; height: 16px; border-radius: 50%; margin: 0 9px; background: var(--accent); }
-.legend i.cn { width: 16px; height: 16px; border-radius: 50%; margin: 0 9px; background: var(--ink); }
 
 /* ---------- Pipeline ---------- */
 .due { display: flex; flex-direction: column; gap: 8px; }
@@ -519,30 +488,6 @@ table.t td.num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .uploads .drop { cursor: pointer; padding: 12px; }
 @media (max-width: 860px) { .uploads { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
-/* Network map v3 */
-.net .e { fill: none; stroke-linecap: round; stroke-dasharray: 900; stroke-dashoffset: 900; animation: draw 1.1s ease-out forwards; }
-.net .edges { animation: fadein 0.6s ease-out both; }
-.net .e.strong { stroke: var(--strong); stroke-width: 3.2; }
-.net .e.warm { stroke: var(--warm); stroke-width: 2; }
-.net .e.light { stroke: var(--light); stroke-width: 1.2; opacity: 0.7; }
-.net .e.peer { stroke: #2dd4bf; stroke-width: 1.8; stroke-dasharray: 5 5; animation: none; stroke-dashoffset: 0; }
-.net .e.lit { stroke-width: 4; filter: drop-shadow(0 0 4px currentColor); }
-.net line.ps.lit { stroke: var(--accent); stroke-width: 1.8; }
-.net .p.peer rect { fill: rgba(45, 212, 191, 0.18); stroke: #2dd4bf; stroke-width: 2; }
-.net .p.peer text { font-size: 9.5px; font-weight: 600; text-anchor: middle; pointer-events: none; }
-.net .p circle, .net .s circle, .net .p rect { transition: transform 0.15s; transform-box: fill-box; transform-origin: center; }
-.net g.n:hover circle, .net g.n:hover rect { transform: scale(1.18); }
-.net .tip rect { fill: var(--ink); stroke: none; }
-.net .tip text { fill: var(--surface); font-size: 13px; font-weight: 600; }
-.net .you circle { fill: var(--accent); }
-.net .you text { fill: var(--on-accent); }
-.net .you .pulse { fill: none; stroke: var(--accent); stroke-width: 2; animation: pulse 2.6s ease-out infinite; transform-box: fill-box; transform-origin: center; }
-.net.compact .lbl { font-size: 17px; }
-.legend i.cp { width: 14px; height: 14px; margin: 0 10px; background: rgba(45, 212, 191, 0.3); border: 2px solid #2dd4bf; transform: rotate(45deg); border-radius: 3px; }
-@keyframes draw { to { stroke-dashoffset: 0; } }
-@keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
-@keyframes pulse { 0% { transform: scale(1); opacity: 0.7; } 100% { transform: scale(1.9); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .net .e, .net .edges, .net .you .pulse { animation: none; stroke-dashoffset: 0; } }
 .role .cbshere { color: var(--accent-ink); display: flex; gap: 6px; align-items: center; margin: 2px 0 0; }
 .fnbox { width: 18px; height: 18px; border-radius: 5px; border: 1.5px solid var(--line-2); display: inline-grid; place-items: center; flex: none; }
 .fnbox.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
@@ -559,40 +504,6 @@ table.t td.num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .tag.cbsdna { background: rgba(52, 211, 153, 0.16); color: #059669; border-color: transparent; font-weight: 600; }
 @media (prefers-color-scheme: dark) { .tag.cbsdna { color: #6ee7b7; } }
 
-/* Map v4: brighter, optimistic palette and a glowing selection (no box) */
-.net { --m-strong: #ff7a45; --m-warm: #ffc53d; --m-light: #69c0ff; --m-peer: #36cfc9; }
-.net .e.strong { stroke: var(--m-strong); stroke-width: 3.4; }
-.net .e.warm { stroke: var(--m-warm); stroke-width: 2.4; }
-.net .e.light { stroke: var(--m-light); stroke-width: 1.4; opacity: 0.8; }
-.net .e.peer { stroke: var(--m-peer); }
-.net .p.strong circle { fill: rgba(255, 122, 69, 0.22); stroke: var(--m-strong); }
-.net .p.warm circle { fill: rgba(255, 197, 61, 0.22); stroke: var(--m-warm); }
-.net .p.light circle { fill: rgba(105, 192, 255, 0.2); stroke: var(--m-light); }
-.net .p.peer rect { fill: rgba(54, 207, 201, 0.22); stroke: var(--m-peer); }
-.net line.ps { stroke: rgba(148, 163, 184, 0.35); }
-.net .e.lit { stroke-width: 4.2; filter: drop-shadow(0 0 6px currentColor); }
-.net .e.flow { stroke-dasharray: 10 12 !important; animation: flow 0.8s linear infinite !important; }
-.net line.ps.flow { stroke: #f472b6; stroke-width: 2; stroke-dasharray: 6 8; animation: flow 0.8s linear infinite; }
-.net .halo { animation: breathe 2.2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; pointer-events: none; }
-.net .haloring { fill: none; stroke: #fde68a; stroke-width: 2; stroke-dasharray: 3 5; animation: spin 12s linear infinite; transform-box: fill-box; transform-origin: center; pointer-events: none; }
-.net .lbl.on { font-size: 17px; font-weight: 800; fill: var(--ink); }
-.net .dim { opacity: 0.16; }
-.net .s circle { stroke-width: 2.5; }
-.net .s.saved > circle:last-of-type { stroke: #fde68a; stroke-width: 4; }
-.net .you text { fill: #fff; font-size: 16px; }
-.net .you .pulse { stroke: #ec4899; }
-@keyframes flow { to { stroke-dashoffset: -44; } }
-@keyframes breathe { 0%, 100% { transform: scale(0.92); opacity: 0.85; } 50% { transform: scale(1.08); opacity: 1; } }
-@keyframes spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .net .e.flow, .net line.ps.flow, .net .halo, .net .haloring { animation: none !important; } }
-.legend i.l3 { border-top: 3.4px solid #ff7a45; }
-.legend i.l2 { border-top: 2.4px solid #ffc53d; }
-.legend i.l1 { border-top: 1.6px solid #69c0ff; }
-.legend i.cp { background: rgba(54, 207, 201, 0.3); border-color: #36cfc9; }
-.legend i.cs { background: transparent; border: 3px solid #fde68a; }
-.net .you circle:not(.pulse) { fill: url(#yougrad); }
-.net .s.active > circle:last-of-type { transform: scale(1.18); transform-box: fill-box; transform-origin: center; filter: drop-shadow(0 0 10px rgba(236, 72, 153, 0.65)); }
-.net .haloring { stroke: #ec4899; stroke-width: 2.2; }
 .rolefilters { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
 .chip.mine:not([aria-pressed="true"]) { border-color: var(--accent); }
 .seg.fmt { align-self: flex-start; }
@@ -605,3 +516,54 @@ table.t td.num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .upcard .btn { margin-top: 4px; cursor: pointer; }
 .upcard .fname { font-family: var(--mono); font-size: 11.5px; word-break: break-all; }
 .banner.demo { background: linear-gradient(90deg, rgba(139, 92, 246, 0.14), rgba(236, 72, 153, 0.12)); color: var(--ink); border: 1px solid rgba(236, 72, 153, 0.35); }
+
+/* ---------- Network map (v5: calm, CBS blue, soft transitions) ---------- */
+svg.net { display: block; width: 100%; height: auto; --m-strong: #ff7a45; --m-warm: #f5b120; --m-light: #69b4ff; --m-peer: #2bb7ae; --t: 0.35s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.net text { font-family: var(--body); fill: var(--ink); pointer-events: none; }
+.net .ring { fill: none; stroke: var(--line); stroke-width: 1; }
+.net .ringlbl { font-size: 10.5px; fill: var(--muted); letter-spacing: 0.14em; text-transform: uppercase; font-weight: 600; }
+.net .e { fill: none; stroke-linecap: round; transition: stroke var(--t), stroke-width var(--t), opacity var(--t); }
+.net .e.strong { stroke: var(--m-strong); stroke-width: 2.4; }
+.net .e.warm { stroke: var(--m-warm); stroke-width: 1.7; }
+.net .e.light { stroke: var(--m-light); stroke-width: 1.1; opacity: 0.75; }
+.net .e.peer { stroke: var(--m-peer); stroke-width: 1.6; }
+.net line.ps { stroke: var(--line-2); stroke-width: 1; opacity: 0.7; transition: stroke var(--t), opacity var(--t), stroke-width var(--t); }
+.net .paths, .net .grp { transition: opacity var(--t); }
+.net .paths.off, .net .grp.off { opacity: 0.14; }
+.net .paths.on .e { stroke: var(--accent); stroke-width: 3; opacity: 1; }
+.net .paths.on .e.strong { stroke-width: 3.4; }
+.net .paths.on line.ps { stroke: var(--accent); opacity: 0.55; stroke-width: 1.4; }
+.net g.n { cursor: pointer; }
+.net g.n:focus, .net g.n:focus-visible { outline: none; }
+.net .p circle, .net .p rect { fill: var(--surface); stroke-width: 2; transition: stroke-width var(--t), fill var(--t); }
+.net .p.strong circle { stroke: var(--m-strong); fill: color-mix(in srgb, var(--m-strong) 14%, var(--surface)); }
+.net .p.warm circle { stroke: var(--m-warm); fill: color-mix(in srgb, var(--m-warm) 16%, var(--surface)); }
+.net .p.light circle { stroke: var(--m-light); fill: color-mix(in srgb, var(--m-light) 14%, var(--surface)); }
+.net .p.peer rect { stroke: var(--m-peer); fill: color-mix(in srgb, var(--m-peer) 16%, var(--surface)); }
+.net .p text { font-size: 10px; font-weight: 600; text-anchor: middle; fill: var(--ink-2); }
+.net g.n.p:hover circle, .net g.n.p:hover rect, .net g.n.p:focus-visible circle, .net g.n.p:focus-visible rect { stroke-width: 3.2; }
+.net .grp.on .p circle, .net .grp.on .p rect { stroke: var(--accent); }
+.net .s .body { fill: hsl(var(--h) 70% 94%); stroke: hsl(var(--h) 55% 62%); stroke-width: 1.5; transition: fill var(--t), stroke var(--t); }
+.net .s .ini { font-family: var(--mono); font-size: 11.5px; font-weight: 600; text-anchor: middle; fill: hsl(var(--h, 212) 45% 30%); }
+.net .s.saved .body { stroke: var(--accent); stroke-width: 2.5; }
+.net .s .lbl { font-size: 14px; font-weight: 600; transition: font-size var(--t); }
+.net .s .halo { opacity: 0; transform-box: fill-box; transform-origin: center; transition: opacity var(--t); }
+.net .grp.on .s .halo { opacity: 1; animation: netbreathe 3.2s ease-in-out infinite; }
+.net .grp.on .s .body { stroke: var(--accent); stroke-width: 2.5; }
+.net .grp.on .s .lbl { font-weight: 700; }
+.net .you circle:not(.youhalo) { fill: var(--accent); }
+.net .you text { fill: var(--on-accent); font-family: var(--display); font-weight: 700; font-size: 15px; text-anchor: middle; }
+@media (prefers-color-scheme: dark) {
+  .net .s .body { fill: hsl(var(--h) 40% 20%); stroke: hsl(var(--h) 60% 58%); }
+  .net .s .ini { fill: hsl(var(--h, 212) 80% 82%); }
+}
+@keyframes netbreathe { 0%, 100% { transform: scale(0.94); } 50% { transform: scale(1.06); } }
+@media (prefers-reduced-motion: reduce) { .net .grp.on .s .halo { animation: none; } }
+.legend { display: flex; flex-direction: column; gap: 8px; font-size: 13.5px; }
+.legend div { display: flex; align-items: center; gap: 10px; }
+.legend i { display: inline-block; width: 34px; flex: none; }
+.legend i.l3 { border-top: 2.6px solid #ff7a45; }
+.legend i.l2 { border-top: 2px solid #f5b120; }
+.legend i.l1 { border-top: 1.4px solid #69b4ff; }
+.legend i.cp { width: 14px; height: 14px; margin: 0 10px; border-radius: 4px; border: 2px solid #2bb7ae; }
+.legend i.cs { width: 16px; height: 16px; margin: 0 9px; border-radius: 50%; border: 2.5px solid var(--accent); }
