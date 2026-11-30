@@ -1,6 +1,6 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { useBridge, useToast } from "../lib/store";
+import { api, useBridge, useToast } from "../lib/store";
 import { CLUBS, EMPLOYERS, FUNCTIONS, SECTORS, employerKey, employersInText } from "../data/helpers";
 import { BridgeMark, Icon } from "../components/ui";
 import { peopleCards } from "../lib/compute";
@@ -36,7 +36,11 @@ export default function Setup() {
   const [clubs, setClubs] = useState<string[]>(profile?.clubs ?? []);
   const [emps, setEmps] = useState<string[]>(profile?.pastEmployers ?? []);
   const [bg, setBg] = useState(profile?.background ?? "");
-  const [peerOptIn, setPeer] = useState(profile?.peerOptIn ?? false);
+  const [peerOptIn, setPeer] = useState(profile?.peerOptIn ?? true);
+  const [parsing, setParsing] = useState(false);
+  const [parsed, setParsed] = useState<null | { file: string; employers: { name: string; title: string; kind: string; start: string; end: string }[]; method: "ai" | "rules" }>(null);
+  const [showPaste, setShowPaste] = useState(!!profile?.background);
+  const fileRef = useRef<HTMLInputElement>(null);
   const [clubQ, setClubQ] = useState("");
   const [tried, setTried] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -44,10 +48,32 @@ export default function Setup() {
 
   const toggle = <T extends string>(list: T[], set: (v: T[]) => void, id: T) => set(list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
   const companyNames = useMemo(() => db.companies.map((c) => c.name), [db.companies]);
-  const suggested = useMemo(() => employersInText(bg, companyNames).filter((n) => !emps.some((e) => employerKey(e) === employerKey(n))), [bg, companyNames, emps]);
+  const suggested = useMemo(() => employersInText(bg).filter((n) => !emps.some((e) => employerKey(e) === employerKey(n))), [bg, emps]);
   const clubList = CLUBS.filter((c) => !clubQ || c.name.toLowerCase().includes(clubQ.toLowerCase()));
   const missing = [!firstName.trim() && "your first name", !fns.length && "at least one function", visa === null && "visa sponsorship"].filter(Boolean) as string[];
   const addEmp = (name: string) => setEmps((s) => (s.some((e) => employerKey(e) === employerKey(name)) ? s : [...s, name.trim()]));
+
+  /** Reads the resume on the server (never stored), then adds the employers it finds; the student removes any that are wrong. */
+  const readResume = async (file: File) => {
+    setParsing(true);
+    try {
+      const form = new FormData();
+      form.set("resume", file);
+      const r = await api<{ employers: { name: string; title: string; kind: string; start: string; end: string }[]; background: string; method: "ai" | "rules"; text?: string }>("/api/profile/resume", { method: "POST", body: form });
+      if (r.method === "ai") {
+        r.employers.forEach((e) => addEmp(e.name));
+        if (!bg.trim() && r.background) setBg(r.background);
+        setParsed({ file: file.name, employers: r.employers, method: "ai" });
+      } else {
+        // Without the AI key, only known employer names are matched; the student confirms each one.
+        const names = employersInText(r.text ?? "");
+        setParsed({ file: file.name, employers: names.map((n) => ({ name: n, title: "", kind: "", start: "", end: "" })), method: "rules" });
+      }
+    } catch (x) {
+      toast((x as Error).message);
+    }
+    setParsing(false);
+  };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -135,7 +161,9 @@ export default function Setup() {
             <span className="qlabel" id="q-fn">
               What kind of work do you want?
             </span>
-            <small className="muted">Startups title the same job many ways. Bridge reads every posting into one of these, so you see a role whatever it's called.</small>
+            <small className="muted">
+              <b style={{ color: "var(--ink-2)" }}>Pick all that apply.</b> Startups title the same job many ways. Bridge reads every posting into one of these, so you see a role whatever it's called.
+            </small>
             <div className="fngrid">
               {FUNCTIONS.map((f) => {
                 const on = fns.includes(f.id);
@@ -143,7 +171,10 @@ export default function Setup() {
                   <div key={f.id} className={`fncard${on ? " on" : ""}`}>
                     <button type="button" aria-pressed={on} onClick={() => toggle(fns, setFns, f.id)}>
                       <span className="fnname">
-                        {on && Icon.check()} {f.name}
+                        <span className={`fnbox${on ? " on" : ""}`} aria-hidden="true">
+                          {on && Icon.check()}
+                        </span>
+                        {f.name}
                       </span>
                       <span className="fndef">{f.definition}</span>
                       <span className="fnex">{f.examples.slice(0, 4).join(" · ")}</span>
@@ -160,7 +191,7 @@ export default function Setup() {
 
           <div className="q" role="group" aria-labelledby="q-type">
             <span className="qlabel" id="q-type">
-              What are you looking for now?
+              What are you looking for now? <span className="muted" style={{ fontWeight: 400 }}>(pick all that apply)</span>
             </span>
             <div className="chips">
               {JOB_TYPES.map((t) => (
@@ -221,6 +252,105 @@ export default function Setup() {
           </div>
 
           <div className="q">
+            <span className="qlabel">Upload your resume</span>
+            <small className="muted">Bridge reads where you've worked and writes a short background for your messages. You check everything before it's saved.</small>
+            <div className={`drop${parsed ? " has" : ""}`}>
+              {parsing ? (
+                <b>Reading your resume…</b>
+              ) : parsed ? (
+                <>
+                  <b>
+                    {Icon.check()} Read {parsed.file}
+                  </b>
+                  <span className="small muted">
+                    {parsed.method === "ai"
+                      ? parsed.employers.length
+                        ? `Added ${parsed.employers.length} ${parsed.employers.length === 1 ? "employer" : "employers"} below. Remove any that aren't right.`
+                        : "No employers found. Add them below."
+                      : "Matched known employer names only. Add the ones you worked at."}
+                  </span>
+                  <button type="button" className="linkbtn small" onClick={() => fileRef.current?.click()}>
+                    Upload a different file
+                  </button>
+                </>
+              ) : (
+                <>
+                  <b>PDF or Word, up to 5 MB</b>
+                  <span className="small muted">Read once to fill in your set-up, then discarded. The file is not stored.</span>
+                  <button type="button" className="btn ghost sm" onClick={() => fileRef.current?.click()}>
+                    Choose file
+                  </button>
+                </>
+              )}
+              <input
+                ref={fileRef}
+                type="file"
+                accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                hidden
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) readResume(f);
+                  e.target.value = "";
+                }}
+              />
+            </div>
+            {parsed?.method === "ai" && parsed.employers.length > 0 && (
+              <ul className="small parsed">
+                {parsed.employers.map((e, i) => (
+                  <li key={i}>
+                    <b>{e.name}</b>
+                    {e.title ? `, ${e.title}` : ""}
+                    {e.kind === "internship" ? " (internship)" : ""}
+                    {e.start || e.end ? <span className="muted"> · {[e.start, e.end].filter(Boolean).join("–")}</span> : null}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {parsed?.method === "rules" && suggestedFromFile(parsed.employers, emps).length > 0 && (
+              <div className="found">
+                <span>Named in your resume:</span>
+                {suggestedFromFile(parsed.employers, emps).map((n) => (
+                  <button type="button" key={n} className="chip" onClick={() => addEmp(n)}>
+                    + {n}
+                  </button>
+                ))}
+              </div>
+            )}
+            {showPaste || bg ? (
+              <>
+                <label className="small" htmlFor="bg" style={{ fontWeight: 600, marginTop: 6 }}>
+                  A few lines about you (used in your drafts)
+                </label>
+                <textarea
+                  id="bg"
+                  className="textarea"
+                  value={bg}
+                  onChange={(e) => setBg(e.target.value)}
+                  placeholder="Four years at EY-Parthenon in New York, mostly commercial due diligence for software companies."
+                />
+                {suggested.length > 0 && (
+                  <div className="found">
+                    <span>Employers named here:</span>
+                    {suggested.map((n) => (
+                      <button type="button" key={n} className="chip" onClick={() => addEmp(n)}>
+                        + {n}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </>
+            ) : (
+              <button type="button" className="linkbtn small" style={{ alignSelf: "flex-start" }} onClick={() => setShowPaste(true)}>
+                Or type a few lines about yourself instead
+              </button>
+            )}
+            <div className="privacy">
+              {Icon.shield()}
+              <span>Used only to write your messages. Never shared with employers.</span>
+            </div>
+          </div>
+
+          <div className="q">
             <span className="qlabel">Where have you worked or interned?</span>
             <EmployerPicker selected={emps} extra={companyNames} onPick={addEmp} />
             {emps.length > 0 && (
@@ -236,36 +366,9 @@ export default function Setup() {
               <input type="checkbox" checked={peerOptIn} onChange={(e) => setPeer(e.target.checked)} />
               <span>
                 Let other CBS students see where I've worked or interned, so they can ask me about it.{" "}
-                <span className="muted">Shows your name and these employers to signed-in CBS students only. Off by default.</span>
+                <span className="muted">Shows your name and these employers to signed-in CBS students only. On by default; uncheck to stay private.</span>
               </span>
             </label>
-          </div>
-
-          <div className="q">
-            <label className="qlabel" htmlFor="bg">
-              Paste your resume or a few lines about you
-            </label>
-            <textarea
-              id="bg"
-              className="textarea"
-              value={bg}
-              onChange={(e) => setBg(e.target.value)}
-              placeholder="Three years at EY-Parthenon in New York, mostly commercial due diligence for software companies. Before that, an analyst at J.P. Morgan."
-            />
-            {suggested.length > 0 && (
-              <div className="found">
-                <span>Found in your text:</span>
-                {suggested.map((n) => (
-                  <button type="button" key={n} className="chip" onClick={() => addEmp(n)}>
-                    + {n}
-                  </button>
-                ))}
-              </div>
-            )}
-            <div className="privacy">
-              {Icon.shield()}
-              <span>Used only to write your messages. Never shared with employers.</span>
-            </div>
           </div>
 
           {tried && missing.length > 0 && <div className="callout crit">Add {missing.join(", ")} to continue.</div>}
@@ -280,6 +383,8 @@ export default function Setup() {
     </div>
   );
 }
+
+const suggestedFromFile = (found: { name: string }[], have: string[]) => found.map((f) => f.name).filter((n) => !have.some((e) => employerKey(e) === employerKey(n)));
 
 function EmployerPicker({ selected, extra, onPick }: { selected: string[]; extra: string[]; onPick: (name: string) => void }) {
   const [q, setQ] = useState("");

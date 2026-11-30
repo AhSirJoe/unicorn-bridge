@@ -11,6 +11,7 @@ import { buildBundle, bundleToSql, parseCsv, type Row } from "../shared/seed";
 import { COLUMBIA_EMAIL, devCookie, identify, type Identity } from "./auth";
 import { importSpeakerCandidates } from "./events";
 import { refreshRoles } from "./roles";
+import { parseResume } from "./resume";
 import type { Env } from "./env";
 
 type Ctx = { req: Request; env: Env; url: URL; who: Identity | null; params: Record<string, string>; exec: ExecutionContext };
@@ -222,6 +223,18 @@ on("PUT", "/api/profile", async ({ req, env, who }) => {
     arr(b.clubs), arr(b.pastEmployers), String(b.background ?? "").slice(0, 4000), b.peerOptIn ? 1 : 0, nowIso()
   ).run();
   return json({ ok: true });
+});
+
+/** Reads an uploaded resume for set-up. Nothing is stored here; the student confirms what to keep. */
+on("POST", "/api/profile/resume", async ({ req, env }) => {
+  const form = await req.formData();
+  const file = form.get("resume");
+  if (!file || typeof file === "string") return err(400, "Choose a PDF or Word file");
+  try {
+    return json(await parseResume(env, file as unknown as File));
+  } catch (e) {
+    return err(400, (e as Error).message);
+  }
 });
 
 on("POST", "/api/saved", async ({ req, env, who }) => {

@@ -73,7 +73,7 @@ export const EMPLOYERS: EmployerHelper[] = [
   { id: "deloitte", name: "Deloitte", aliases: ["Deloitte Consulting", "Monitor Deloitte"] },
   { id: "accenture", name: "Accenture", aliases: ["Accenture Strategy"] },
   { id: "ey", name: "EY-Parthenon", aliases: ["EY", "Ernst & Young", "EY Parthenon", "EYP", "Ernst and Young", "Parthenon"] },
-  { id: "pwc", name: "PwC", aliases: ["PricewaterhouseCoopers", "Strategy&", "Strategy and"] },
+  { id: "pwc", name: "PwC", aliases: ["PricewaterhouseCoopers", "Strategy&"] },
   { id: "kearney", name: "Kearney", aliases: ["A.T. Kearney", "AT Kearney"] },
   { id: "oliverwyman", name: "Oliver Wyman", aliases: [] },
   { id: "goldman", name: "Goldman Sachs", aliases: ["GS", "Goldman"] },
@@ -123,21 +123,19 @@ export function matchEmployer(input: string): EmployerHelper | undefined {
   return EMPLOYERS.find((e) => e.id === k);
 }
 
-/** Employers named in free text (pasted resume or background), matching names and aliases. */
-export function employersInText(text: string, extra: string[] = []): string[] {
+/**
+ * Employers named in free text, used only when the AI isn't available. Matches the curated list
+ * case-sensitively (proper nouns only), so "unit" or "strategy and operations" never match.
+ * Directory company names are not scanned: many are ordinary words (Unit, Rain, Basis, Public).
+ */
+export function employersInText(text: string): string[] {
   if (!text.trim()) return [];
   const found: string[] = [];
-  const candidates: { name: string; spellings: string[] }[] = [
-    ...EMPLOYERS.map((e) => ({ name: e.name, spellings: [e.name, ...e.aliases] })),
-    ...extra.map((n) => ({ name: n, spellings: [n] })),
-  ];
-  for (const e of candidates) {
-    const names = e.spellings.filter((n) => n.length >= 3 || /[&.]/.test(n));
-    const hit = names.some((n) => {
-      const escaped = n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      return new RegExp(`(^|[^A-Za-z])${escaped}([^A-Za-z]|$)`, n === n.toUpperCase() ? "" : "i").test(text);
-    });
-    if (hit && !found.some((f) => employerKey(f) === employerKey(e.name))) found.push(e.name);
+  for (const e of EMPLOYERS) {
+    const hit = [e.name, ...e.aliases]
+      .filter((n) => n.length >= 3 || /[&.]/.test(n))
+      .some((n) => new RegExp(`(^|[^A-Za-z])${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^A-Za-z]|$)`).test(text));
+    if (hit) found.push(e.name);
   }
   return found;
 }

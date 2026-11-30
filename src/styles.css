@@ -545,3 +545,7 @@ table.t td.num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 @keyframes pulse { 0% { transform: scale(1); opacity: 0.7; } 100% { transform: scale(1.9); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .net .e, .net .edges, .net .you .pulse { animation: none; stroke-dashoffset: 0; } }
 .role .cbshere { color: var(--accent-ink); display: flex; gap: 6px; align-items: center; margin: 2px 0 0; }
+.fnbox { width: 18px; height: 18px; border-radius: 5px; border: 1.5px solid var(--line-2); display: inline-grid; place-items: center; flex: none; }
+.fnbox.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.fnbox svg { width: 13px; height: 13px; }
+.parsed { margin: 2px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 2px; }
