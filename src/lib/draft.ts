@@ -71,6 +71,7 @@ export function draftMessage(d: DraftInput): string {
   const shared = tie.sharedEmployers[0];
   if (shared) hooks.push(position.kind === "cbs" && !club ? `We both worked at ${shared}, and we share CBS as well.` : `We both worked at ${shared}.`);
   else if (position.kind === "cbs" && !club) hooks.push(tie.sameFunction ? `I'm reaching out as a fellow CBS student interested in ${fn} work like yours.` : "I'm reaching out as a fellow member of the CBS community.");
+  if (position.kind === "peer") hooks.push(`We're both at CBS, and I saw you've been working with ${company.name}.`);
   if (!hooks.length && tie.events.length) {
     const ev = tie.events[0];
     hooks.push(`I saw that you spoke at ${ev.eventName.length < 60 ? ev.eventName : "a CBS event"}${ev.eventDate ? ` (${roundDateLabel(ev.eventDate.slice(0, 7))})` : ""}.`);

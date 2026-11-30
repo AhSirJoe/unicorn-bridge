@@ -16,7 +16,7 @@ export default function ForYou() {
   const [more, setMore] = useState(false);
   const rows = useMemo(() => companyRows(db, profile), [db, profile]);
   const doors = useMemo(() => forYou(rows, profile), [rows, profile]);
-  const groups = useMemo(() => mapGroups(db, profile, { minStrength: 2, hiringOnly: true, limit: 10 }), [db, profile]);
+  const groups = useMemo(() => mapGroups(db, profile, { minStrength: 2, hiringOnly: true, limit: 10, perCompany: 3 }), [db, profile]);
   const savedIds = new Set(mySaved.map((s) => s.companyId));
   const targets = (profile?.targetFunctions ?? []).map((f) => fnName(f));
   const roleCount = doors.reduce((n, d) => n + d.row.targetRoles.length, 0);

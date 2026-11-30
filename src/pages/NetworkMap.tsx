@@ -11,7 +11,7 @@ const LABEL_ORDER = { Strong: 3, Warm: 2, Light: 1, None: 0 } as const;
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** Companies with a path for this student, as map groups. Ordered by the student's own tie strength (never shown to anyone else). */
-export function mapGroups(db: Db, profile: Profile | null, opts: { minStrength: number; onlyIds?: Set<string>; hiringOnly?: boolean; limit: number }): NetGroup[] {
+export function mapGroups(db: Db, profile: Profile | null, opts: { minStrength: number; onlyIds?: Set<string>; hiringOnly?: boolean; limit: number; perCompany?: number }): NetGroup[] {
   return companyRows(db, profile)
     .filter((r) => !opts.onlyIds || opts.onlyIds.has(r.c.id))
     .filter((r) => !opts.hiringOnly || r.targetRoles.length > 0)
@@ -20,7 +20,7 @@ export function mapGroups(db: Db, profile: Profile | null, opts: { minStrength: 
         ...peopleAt(r.c.id, db, ["peer"]).map(({ person, position }) => ({ key: person.id, name: person.name, title: displayTitle(person, position), personId: person.id })),
         ...peersAt(r.c, db.peers).map((p) => ({ key: p.userId, name: p.name, title: `Worked at ${r.c.name}` })),
       ];
-      return { c: r.c, cards: r.cards.filter((p) => p.tie.strength >= opts.minStrength).slice(0, 5), peers: peerNodes, roles: r.targetRoles.length };
+      return { c: r.c, cards: r.cards.filter((p) => p.tie.strength >= opts.minStrength).slice(0, opts.perCompany ?? 5), peers: peerNodes, roles: r.targetRoles.length };
     })
     .filter((g) => g.cards.length || g.peers.length)
     .sort((a, b) => (b.cards[0]?.tie.strength ?? 2) - (a.cards[0]?.tie.strength ?? 2) || b.cards.length + b.peers.length - (a.cards.length + a.peers.length) || a.c.name.localeCompare(b.c.name))
@@ -37,7 +37,7 @@ export default function NetworkMap() {
 
   const savedIds = useMemo(() => new Set(mySaved.map((s) => s.companyId)), [mySaved]);
   const groups = useMemo(
-    () => mapGroups(db, profile, { minStrength, onlyIds: scope === "pipeline" ? savedIds : undefined, hiringOnly: scope === "hiring", limit: 18 }),
+    () => mapGroups(db, profile, { minStrength, onlyIds: scope === "pipeline" ? savedIds : undefined, hiringOnly: scope === "hiring", limit: 16 }),
     [db, profile, scope, minStrength, savedIds]
   );
 

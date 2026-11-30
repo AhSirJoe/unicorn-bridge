@@ -97,9 +97,9 @@ export const affsOf = (personId: string, affs: Affiliation[]) => affs.filter((a)
 export const cbsTieCount = (companyId: string, db: Pick<Db, "people" | "positions">) => peopleAt(companyId, db).length;
 
 const PROGRAM_SHORT: [RegExp, string][] = [
+  [/exchange/i, "exchange"], // before "executive mba": an LBS EMBA on a CBS exchange term is not a CBS EMBA
   [/jd\/mba/i, "JD/MBA"],
   [/executive mba/i, "EMBA"],
-  [/exchange/i, "exchange"],
   [/current student/i, "MBA"],
   [/mba/i, "MBA"],
 ];

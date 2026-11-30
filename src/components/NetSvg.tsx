@@ -15,7 +15,7 @@ export interface NetGroup {
   roles: number; // live roles in the student's functions
 }
 
-const RING = { Strong: 0.46, Warm: 0.6, Light: 0.72 } as const;
+const RING = { Strong: 0.5, Warm: 0.66, Light: 0.8 } as const;
 const HUES = [212, 168, 262, 24, 330, 190, 140, 45];
 const hueOf = (name: string) => {
   let h = 0;
@@ -47,11 +47,11 @@ export function NetSvg({
   const focus = hover ?? selected ?? null;
   const N = Math.max(groups.length, 1);
   const W = 1000,
-    H = compact ? 680 : 900;
+    H = compact ? 780 : 920;
   const cx = W / 2,
     cy = H / 2;
-  const R = (compact ? 300 : 400) * 1;
-  const rCo = R * 0.92;
+  const R = compact ? 300 : 360;
+  const rCo = R;
   const slice = (2 * Math.PI) / N;
   const key = (e: React.KeyboardEvent, fn: () => void) => {
     if (e.key === "Enter" || e.key === " ") {
@@ -66,12 +66,12 @@ export function NetSvg({
       ...g.cards.map((p) => ({ kind: "person" as const, p, label: p.tie.label as keyof typeof RING | "None" })),
       ...g.peers.map((p) => ({ kind: "peer" as const, peer: p, label: "Warm" as const })),
     ];
-    const spread = Math.min(slice * 0.78, 0.5);
+    const spread = Math.min(slice * 0.86, 0.75);
     const placed = nodes.map((n, j) => {
       const t = nodes.length === 1 ? 0 : j / (nodes.length - 1) - 0.5;
       const ang = a + t * spread;
-      const ring = n.kind === "peer" ? 0.66 : RING[n.label === "None" ? "Light" : n.label];
-      const r = R * ring + (j % 2 ? 14 : -8);
+      const ring = n.kind === "peer" ? 0.74 : RING[n.label === "None" ? "Light" : n.label];
+      const r = R * ring + (nodes.length > 2 ? (j % 2 ? 16 : -10) : 0);
       return { ...n, x: cx + r * Math.cos(ang), y: cy + r * Math.sin(ang) };
     });
     return { g, a, sx: cx + rCo * Math.cos(a), sy: cy + rCo * Math.sin(a), placed };
@@ -85,7 +85,7 @@ export function NetSvg({
           <stop offset="100%" stopColor="var(--accent)" stopOpacity="0" />
         </radialGradient>
       </defs>
-      <circle cx={cx} cy={cy} r={R * 0.42} fill="url(#netglow)" />
+      <circle cx={cx} cy={cy} r={R * 0.55} fill="url(#netglow)" />
       {(["Strong", "Warm", "Light"] as const).map((l) => (
         <g key={l}>
           <circle className="ring" cx={cx} cy={cy} r={R * RING[l]} />

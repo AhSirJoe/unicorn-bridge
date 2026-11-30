@@ -64,9 +64,17 @@ export default function CompanyPage() {
   const needsVisa = profile?.needsVisa;
   const allRoles = db.roles.filter((r) => r.companyId === c.id);
   const mineRoles = allRoles.filter((r) => r.functionId && targets.includes(r.functionId));
+  // Functions CBS people here work in: roles in those functions come first, with a note (a fact, not a score).
+  const cbsByFn = new Map<string, string[]>();
+  for (const { person } of peopleAt(c.id, db, ["cbs"])) if (person.functionId) cbsByFn.set(person.functionId, [...(cbsByFn.get(person.functionId) ?? []), person.name.split(" ")[0]]);
   const listed = (onlyMine && mineRoles.length ? mineRoles : allRoles)
     .slice()
-    .sort((a, b) => Number(needsVisa && a.visaStated === "No") - Number(needsVisa && b.visaStated === "No") || (b.postedDate ?? "").localeCompare(a.postedDate ?? ""));
+    .sort(
+      (a, b) =>
+        Number(needsVisa && a.visaStated === "No") - Number(needsVisa && b.visaStated === "No") ||
+        Number(cbsByFn.has(b.functionId ?? "")) - Number(cbsByFn.has(a.functionId ?? "")) ||
+        (b.postedDate ?? "").localeCompare(a.postedDate ?? "")
+    );
   const shownRoles = showAll ? listed : listed.slice(0, 8);
   const hired = functionsHired(c.id, db.roles);
   const months = monthsSinceRound(c);
@@ -237,7 +245,7 @@ export default function CompanyPage() {
             {listed.length ? (
               <div className="roles">
                 {shownRoles.map((r) => (
-                  <RoleRow key={r.id} r={r} needsVisa={needsVisa} onFlag={() => setFlag({ type: "Role", id: r.id })} />
+                  <RoleRow key={r.id} r={r} needsVisa={needsVisa} cbsHere={cbsByFn.get(r.functionId ?? "")} onFlag={() => setFlag({ type: "Role", id: r.id })} />
                 ))}
                 {listed.length > shownRoles.length && (
                   <button className="btn ghost sm" style={{ alignSelf: "flex-start" }} onClick={() => setShowAll(true)}>
@@ -461,7 +469,7 @@ export default function CompanyPage() {
   );
 }
 
-function RoleRow({ r, onFlag, needsVisa }: { r: Role; onFlag: () => void; needsVisa?: boolean }) {
+function RoleRow({ r, onFlag, needsVisa, cbsHere }: { r: Role; onFlag: () => void; needsVisa?: boolean; cbsHere?: string[] }) {
   const status = roleStatus(r);
   const mapped = r.functionId && !FN_WORDS[r.functionId]?.test(r.titleAsPosted);
   return (
@@ -476,6 +484,11 @@ function RoleRow({ r, onFlag, needsVisa }: { r: Role; onFlag: () => void; needsV
       <div className="right">
         {status === "Live" ? <span className="pill good">Live</span> : <span className="pill grey" title="Not re-verified in the last 14 days">Unverified</span>}
       </div>
+      {cbsHere && cbsHere.length > 0 && (
+        <p className="small cbshere" style={{ gridColumn: "1 / -1" }}>
+          {Icon.people()} {cbsHere.length === 1 ? `${cbsHere[0]}, a CBS person here, works` : `${cbsHere.slice(0, -1).join(", ")} and ${cbsHere[cbsHere.length - 1]}, CBS people here, work`} in this function
+        </p>
+      )}
       {needsVisa && r.visaStated === "No" && (
         <p className="small" style={{ gridColumn: "1 / -1", color: "var(--crit)" }}>
           This posting states no visa sponsorship, and you said you need it.
