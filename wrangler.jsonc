@@ -16,8 +16,8 @@
   "triggers": { "crons": ["0 10 * * 1"] },
   "vars": {
     "AUTH_MODE": "access",
-    "ACCESS_TEAM_DOMAIN": "",
-    "ACCESS_AUD": "",
+    "ACCESS_TEAM_DOMAIN": "twilight-tooth-25a5.cloudflareaccess.com",
+    "ACCESS_AUD": "72112c954d5536b69a22a00886a8a0b25ac50f35a6efc1b5a088ed08915100a0",
     "TEAM_EMAILS": ""
   },
   "observability": { "enabled": true }
