@@ -13,6 +13,7 @@ import { importSpeakerCandidates } from "./events";
 import { refreshRoles } from "./roles";
 import { parseResume } from "./resume";
 import { csvOf, exportTables } from "./export";
+import { clearDemoActivity, seedDemoActivity } from "./demo";
 import type { Env } from "./env";
 
 type Ctx = { req: Request; env: Env; url: URL; who: Identity | null; params: Record<string, string>; exec: ExecutionContext };
@@ -120,8 +121,9 @@ on("GET", "/api/data", async ({ env, who }) => {
     env.DB.prepare(
       `SELECT a.* FROM affiliation a JOIN person p ON p.id = a.person_id WHERE a.status = 'approved' AND p.opted_out = 0`
     ),
-    env.DB.prepare("SELECT person_id FROM interaction WHERE type = 'Message sent' AND date >= ? GROUP BY person_id HAVING COUNT(*) >= ?").bind(week, threshold),
-    env.DB.prepare("SELECT company_id, COUNT(*) AS n FROM interaction WHERE type = 'Reply' AND date >= ? GROUP BY company_id").bind(month),
+    // Simulated demo students never change what students see about real people.
+    env.DB.prepare("SELECT person_id FROM interaction WHERE type = 'Message sent' AND date >= ? AND user_id NOT LIKE 'demo-%' GROUP BY person_id HAVING COUNT(*) >= ?").bind(week, threshold),
+    env.DB.prepare("SELECT company_id, COUNT(*) AS n FROM interaction WHERE type = 'Reply' AND date >= ? AND user_id NOT LIKE 'demo-%' GROUP BY company_id").bind(month),
     env.DB.prepare(
       `SELECT u.id, u.first_name, u.last_name, pr.program, pr.class_year, pr.past_employers FROM profile pr JOIN app_user u ON u.id = pr.user_id WHERE pr.peer_opt_in = 1 AND u.id != ?`
     ).bind(me.id),
@@ -350,6 +352,7 @@ on("GET", "/api/cmc", async ({ env }) => {
   const week = new Date(Date.now() - 7 * 864e5).toISOString();
   const month = new Date(Date.now() - 30 * 864e5).toISOString();
   const ninety = new Date(Date.now() - 90 * 864e5).toISOString();
+  const demo = (await env.DB.prepare("SELECT COUNT(*) AS n FROM app_user WHERE id LIKE 'demo-%'").first<{ n: number }>())?.n ?? 0;
   const [perCompany, tied, busy, students] = await env.DB.batch<Record<string, unknown>>([
     env.DB.prepare(
       `SELECT c.id, c.name, c.stage, c.open_nyc_business_roles AS roles,
@@ -373,6 +376,7 @@ on("GET", "/api/cmc", async ({ env }) => {
     busyContacts: (busy.results[0] as { n: number }).n,
     studentsSetUp: (students.results[0] as { n: number }).n,
     noOutreach90: rows.filter((r) => !r.last_outreach || String(r.last_outreach) < ninety).length,
+    demoStudents: demo,
     rows,
   });
 });
@@ -456,6 +460,11 @@ on("PUT", "/api/team/speakers/:id", async ({ req, env, params }) => {
     ]);
   }
   return json({ ok: true });
+}, "team");
+
+on("POST", "/api/team/demo-activity", async ({ req, env }) => {
+  const { action } = (await req.json()) as { action: "seed" | "clear" };
+  return json(action === "clear" ? await clearDemoActivity(env) : await seedDemoActivity(env));
 }, "team");
 
 on("PUT", "/api/team/settings", async ({ req, env }) => {

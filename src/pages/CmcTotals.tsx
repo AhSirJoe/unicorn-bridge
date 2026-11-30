@@ -23,6 +23,7 @@ interface CmcData {
   busyContacts: number;
   studentsSetUp: number;
   noOutreach90: number;
+  demoStudents: number;
   rows: CmcRow[];
 }
 
@@ -71,6 +72,22 @@ export default function CmcTotals() {
           </p>
         </div>
       </div>
+      {d.demoStudents > 0 && (
+        <div className="banner demo">
+          <b>Includes simulated activity from {d.demoStudents} demo students</b> to show how this view looks in use. Student-facing pages never show it.
+          {isTeam && (
+            <button
+              className="linkbtn small"
+              onClick={async () => {
+                await api("/api/team/demo-activity", { method: "POST", json: { action: "clear" } });
+                load();
+              }}
+            >
+              Clear demo activity
+            </button>
+          )}
+        </div>
+      )}
       {asks.length > 0 && (
         <div className="banner" style={{ background: "var(--warm-soft)", color: "var(--warm)" }}>
           <b>Where to ask a startup to post a role or host a coffee chat:</b> {asks.map((r) => `${r.name} (${r.interest} students, ${r.roles ?? 0} roles)`).join(", ")}.

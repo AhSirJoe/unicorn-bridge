@@ -157,6 +157,15 @@ function DataTab({ o, reload }: { o: Overview; reload: () => void }) {
             {busy === "Events import" ? "Reading the calendar…" : "Import new CBS events"}
           </button>
           <p className="small muted">Oldest company data verified {f.oldest_company ? fmtDate(String(f.oldest_company)) : "–"}.</p>
+          <div style={{ borderTop: "1px solid var(--line)", paddingTop: 10, display: "flex", flexDirection: "column", gap: 6 }}>
+            <b className="small">Demo activity</b>
+            <span className="small muted">Simulated students for the CMC view and metrics during the presentation. Labeled there, never shown to students, cleared with one click.</span>
+            <div style={{ display: "flex", gap: 8 }}>
+              <button className="btn ghost sm" disabled={!!busy} onClick={() => run("Demo activity", "/api/team/demo-activity")}>
+                Load demo activity
+              </button>
+            </div>
+          </div>
         </div>
       </div>
 
