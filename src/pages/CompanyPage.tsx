@@ -48,7 +48,9 @@ export default function CompanyPage() {
   const [, setParams] = useSearchParams();
   const [flag, setFlag] = useState<null | { type: "Company" | "Role"; id: string }>(null);
   const [joining, setJoining] = useState(false);
-  const [onlyMine, setOnlyMine] = useState(true);
+  // Role filters: function (defaults to the student's targets the company is hiring for) and job type. null = default.
+  const [fnFilter, setFnFilter] = useState<string[] | null>(null);
+  const [typeFilter, setTypeFilter] = useState<string[]>([]);
   const [showAll, setShowAll] = useState(false);
 
   const c = db.companies.find((x) => x.id === id);
@@ -67,8 +69,12 @@ export default function CompanyPage() {
   // Functions CBS people here work in: roles in those functions come first, with a note (a fact, not a score).
   const cbsByFn = new Map<string, string[]>();
   for (const { person } of peopleAt(c.id, db, ["cbs"])) if (person.functionId) cbsByFn.set(person.functionId, [...(cbsByFn.get(person.functionId) ?? []), person.name.split(" ")[0]]);
-  const listed = (onlyMine && mineRoles.length ? mineRoles : allRoles)
-    .slice()
+  const hiredHere = [...new Set(allRoles.map((r) => r.functionId).filter(Boolean))] as string[];
+  const activeFns = fnFilter ?? (mineRoles.length ? hiredHere.filter((f) => targets.includes(f)) : []);
+  const typesHere = [...new Set(allRoles.map((r) => r.jobType))];
+  const listed = allRoles
+    .filter((r) => !activeFns.length || (r.functionId && activeFns.includes(r.functionId)))
+    .filter((r) => !typeFilter.length || typeFilter.includes(r.jobType))
     .sort(
       (a, b) =>
         Number(needsVisa && a.visaStated === "No") - Number(needsVisa && b.visaStated === "No") ||
@@ -234,23 +240,47 @@ export default function CompanyPage() {
             <h2 id="h-hiring" className="sec-title">
               What they're hiring for
             </h2>
-            {hired.length > 0 && (
-              <div className="tags" style={{ marginBottom: 12 }}>
-                {hired.map((f) => (
-                  <span key={f} className={`tag${targets.includes(f) ? " mine" : ""}`}>
-                    {fnShort(f)} · {allRoles.filter((r) => r.functionId === f).length}
-                  </span>
-                ))}
-              </div>
-            )}
-            {allRoles.length > 0 && mineRoles.length > 0 && mineRoles.length < allRoles.length && (
-              <div className="seg" style={{ marginBottom: 10 }}>
-                <button type="button" aria-pressed={onlyMine} onClick={() => setOnlyMine(true)}>
-                  Your functions ({mineRoles.length})
-                </button>
-                <button type="button" aria-pressed={!onlyMine} onClick={() => setOnlyMine(false)}>
-                  All business roles ({allRoles.length})
-                </button>
+            {allRoles.length > 0 && (
+              <div className="rolefilters" role="group" aria-label="Filter roles">
+                <div className="chips">
+                  <button type="button" className="chip" aria-pressed={!activeFns.length} onClick={() => setFnFilter([])}>
+                    All functions · {allRoles.length}
+                  </button>
+                  {hired.map((f) => {
+                    const on = activeFns.includes(f);
+                    return (
+                      <button
+                        type="button"
+                        key={f}
+                        className={`chip${targets.includes(f) ? " mine" : ""}`}
+                        aria-pressed={on}
+                        title={targets.includes(f) ? "One of your target functions" : undefined}
+                        onClick={() => setFnFilter(on ? activeFns.filter((x) => x !== f) : [...activeFns, f])}
+                      >
+                        {fnShort(f)} · {allRoles.filter((r) => r.functionId === f).length}
+                      </button>
+                    );
+                  })}
+                </div>
+                {typesHere.length > 1 && (
+                  <div className="chips">
+                    {typesHere.map((t) => (
+                      <button
+                        type="button"
+                        key={t}
+                        className="chip"
+                        aria-pressed={typeFilter.includes(t)}
+                        onClick={() => setTypeFilter(typeFilter.includes(t) ? typeFilter.filter((x) => x !== t) : [...typeFilter, t])}
+                      >
+                        {t} · {allRoles.filter((r) => r.jobType === t).length}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <span className="small muted">
+                  Showing {listed.length} of {allRoles.length}
+                  {fnFilter === null && activeFns.length ? " · filtered to your functions" : ""}
+                </span>
               </div>
             )}
             {listed.length ? (
@@ -266,7 +296,7 @@ export default function CompanyPage() {
               </div>
             ) : (
               <div className="empty">
-                <b style={{ color: "var(--ink)" }}>{c.ats ? "No business roles posted in New York right now." : "No public job board found."}</b> Many startups hire before they post, so the people below are
+                <b style={{ color: "var(--ink)" }}>{allRoles.length ? "No roles match these filters." : c.ats ? "No business roles posted in New York right now." : "No public job board found."}</b> Many startups hire before they post, so the people below are
                 your best way in.
               </div>
             )}

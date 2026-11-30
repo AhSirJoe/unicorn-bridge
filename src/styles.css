@@ -593,3 +593,9 @@ table.t td.num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .net .you circle:not(.pulse) { fill: url(#yougrad); }
 .net .s.active > circle:last-of-type { transform: scale(1.18); transform-box: fill-box; transform-origin: center; filter: drop-shadow(0 0 10px rgba(236, 72, 153, 0.65)); }
 .net .haloring { stroke: #ec4899; stroke-width: 2.2; }
+.rolefilters { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+.chip.mine:not([aria-pressed="true"]) { border-color: var(--accent); }
+.seg.fmt { align-self: flex-start; }
+.textarea.short { min-height: 120px; }
+.counter { font-family: var(--mono); font-size: 12px; color: var(--good); }
+.counter.over { color: var(--crit); font-weight: 600; }

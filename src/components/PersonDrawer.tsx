@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useBridge, useToast } from "../lib/store";
 import { addDaysISO, cbsLabel, displayTitle, fmtDate, isAwayFromNyc, isVerifiedCbs, liveRoles, tieFor } from "../lib/compute";
-import { DRAFT_VARIANTS, draftMessage } from "../lib/draft";
+import { DRAFT_VARIANTS, LINKEDIN_LIMIT, draftLinkedInNote, draftMessage } from "../lib/draft";
 import type { InteractionType } from "../data/types";
 import { Avatar, Drawer, ExtLink, Icon, Source, TiePill, tieClass } from "./ui";
 import { BusyTag } from "./PersonCard";
@@ -27,10 +27,12 @@ export default function PersonDrawer({ personId }: { personId: string }) {
   const roles = useMemo(() => (company ? liveRoles(company.id, db.roles) : []), [company, db.roles]);
   const hasRole = !!profile && roles.some((r) => r.functionId && profile.targetFunctions.includes(r.functionId));
   const [variant, setVariant] = useState(0);
+  const [format, setFormat] = useState<"linkedin" | "email">("linkedin");
   const generated = useMemo(() => {
     if (!person || !position || !company || !tie || !user || !profile) return "";
-    return draftMessage({ user, profile, person, position, title: displayTitle(person, position), company, tie, roles, variant });
-  }, [person, position, company, tie, user, profile, roles, variant]);
+    const input = { user, profile, person, position, title: displayTitle(person, position), company, tie, roles, variant };
+    return format === "linkedin" ? draftLinkedInNote(input) : draftMessage(input);
+  }, [person, position, company, tie, user, profile, roles, variant, format]);
   const [text, setText] = useState(generated);
   useEffect(() => {
     setText(generated);
@@ -187,9 +189,27 @@ export default function PersonDrawer({ personId }: { personId: string }) {
               )}
             </div>
           </div>
-          <textarea className="textarea" value={text} onChange={(e) => setText(e.target.value)} aria-label={`Message to ${person.name}`} />
+          <div className="seg fmt" role="group" aria-label="Where you'll send it">
+            <button type="button" aria-pressed={format === "linkedin"} onClick={() => setFormat("linkedin")}>
+              LinkedIn note
+            </button>
+            <button type="button" aria-pressed={format === "email"} onClick={() => setFormat("email")}>
+              Email or InMail
+            </button>
+          </div>
+          <textarea
+            className={`textarea${format === "linkedin" ? " short" : ""}`}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            aria-label={`Message to ${person.name}`}
+          />
+          {format === "linkedin" && (
+            <div className={`counter${text.length > LINKEDIN_LIMIT ? " over" : ""}`}>
+              {text.length} / {LINKEDIN_LIMIT} characters{text.length > LINKEDIN_LIMIT ? " · LinkedIn will cut this off" : " · fits a connection request"}
+            </div>
+          )}
           <div className="small muted">
-            Pre-filled from your set-up, {first}'s CBS tie and {company.name}'s public facts. Edit it, copy it, and send it yourself. Bridge never sends anything.
+            {format === "linkedin" ? "Paste it into “Add a note” when you connect. " : ""}Pre-filled from your set-up, {first}'s CBS tie and {company.name}'s public facts. Edit it, copy it, and send it yourself. Bridge never sends anything.
             {text !== generated && (
               <>
                 {" "}

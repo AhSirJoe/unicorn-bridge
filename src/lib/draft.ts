@@ -106,11 +106,13 @@ export function draftMessage(d: DraftInput): string {
   const out = (...blocks: string[]) => blocks.filter(Boolean).join("\n\n");
 
   if (d.variant === 1 && targetRole) {
+    // A small ask they can answer in one line, right in the thread.
+    const mine = shortBackground(profile, tie);
     return out(
       `Hi ${first},`,
       intro,
       para(`I'm interested in the ${targetRole.titleAsPosted.trim()} role on ${company.name}'s careers page.`, bg),
-      `Before I apply, would you have 10 minutes to share what the team needs most from this hire? Any perspective would help.`,
+      `One quick question, if you have a second: ${mine ? `would a ${mine} background be a fit for this team` : "what does the team look for most in this hire"}? A one-line reply would help a lot.`,
       `Thank you,\n${full}`
     );
   }
@@ -132,4 +134,62 @@ export function draftMessage(d: DraftInput): string {
     `Would you have 15 minutes in the next couple of weeks? I'd love to hear how you think about ${fn} at ${company.name} and what makes someone successful on your team.`,
     `Thank you,\n${full}`
   );
+}
+
+/* ---------- LinkedIn connection notes (300 characters) ---------- */
+export const LINKEDIN_LIMIT = 300;
+
+/** "consulting" from EY-Parthenon/McKinsey, "banking" from J.P. Morgan, otherwise "ex-<employer>". */
+function shortBackground(profile: Profile, tie: Tie): string {
+  const emp = profile.pastEmployers[0];
+  if (!emp) return "";
+  const k = employerKey(emp);
+  if (["mckinsey", "bcg", "bain", "deloitte", "accenture", "ey", "pwc", "kearney", "oliverwyman"].includes(k)) return "consulting";
+  if (["goldman", "jpm", "morganstanley", "citi", "bofa", "evercore", "lazard", "cowen"].includes(k)) return "banking";
+  return tie.sharedEmployers.length ? "" : `${emp}`;
+}
+
+function shortHook(d: DraftInput): string {
+  const { tie, position } = d;
+  if (tie.sharedEmployers[0] && position.kind === "cbs") return `Fellow CBS and ${tie.sharedEmployers[0]} alum here`;
+  if (tie.sharedEmployers[0]) return `Fellow ${tie.sharedEmployers[0]} alum here`;
+  if (tie.sharedClubs[0]) return `Loved your ${clubShort(tie.sharedClubs[0].club!)} talk`;
+  if (position.kind === "peer") return "Fellow CBS student here";
+  if (position.kind === "cbs") return "Fellow CBS here";
+  if (tie.events[0]) return "Saw your talk at CBS";
+  return "CBS student here";
+}
+
+/** A connection note that fits LinkedIn's 300-character limit: who I am, why you, one small ask. */
+export function draftLinkedInNote(d: DraftInput): string {
+  const { profile, person, company, tie, roles } = d;
+  const first = person.name.split(" ")[0];
+  const yr = profile.classYear ? ` '${profile.classYear.slice(-2)}` : "";
+  const bg = shortBackground(profile, tie);
+  // The hook already names a shared employer, so don't repeat the background.
+  const me = `I'm a CBS${yr} ${profile.program === "EMBA" ? "EMBA" : "MBA"}${bg && !tie.sharedEmployers.length ? ` (${bg})` : ""}`;
+  const sector = company.sector.split("/")[0].trim();
+  const field = sector === sector.toUpperCase() ? sector : sector.toLowerCase();
+  const targetRole = roles.find((r) => r.functionId && profile.targetFunctions.includes(r.functionId) && !(profile.needsVisa && r.visaStated === "No"));
+  const fnId = targetRole?.functionId ?? profile.targetFunctions[0] ?? "strategy-ops";
+  const fn = phrase(fnId);
+  const role = targetRole?.titleAsPosted.split(/ [-–—|(] /)[0].trim();
+  const hook = shortHook(d);
+  const options: string[] =
+    d.variant === 1 && role
+      ? [
+          `Hi ${first}! ${hook}. ${me} looking at the ${role} role. Quick q: ${bg ? `would a ${bg} background fit` : "what does the team value most"}? A one-line reply would mean a lot. Thanks!`,
+          `Hi ${first}! ${hook}. Quick q on the ${role} role: ${bg ? `does a ${bg} background fit` : "what matters most"}? One line is plenty. Thanks!`,
+        ]
+      : d.variant === 2
+        ? [
+            `Hi ${first}! ${hook}. ${me} exploring ${fn}. If ${company.name} has a scoped project this spring, I'd take it on part-time. Open to a quick chat?`,
+            `Hi ${first}! ${hook}. If ${company.name} has a scoped ${fn} project, I'd take it on part-time this spring. Open to a quick chat?`,
+          ]
+        : [
+            `Hi ${first}! ${hook}. ${me} exploring ${fn} roles in ${field}, and ${company.name} is at the top of my list. Would love 15 min to hear how you got there!`,
+            `Hi ${first}! ${hook}. ${me} exploring ${fn} at ${company.name}. Would love 15 min to hear how you got there!`,
+            `Hi ${first}! ${hook}. Exploring ${fn} at ${company.name}. Open to a quick chat?`,
+          ];
+  return options.find((o) => o.length <= LINKEDIN_LIMIT) ?? options[options.length - 1].slice(0, LINKEDIN_LIMIT);
 }
