@@ -566,7 +566,7 @@ function CbsHistory({ items, name, openPerson }: { items: CompanyEngagement[]; n
         {name} at CBS
       </div>
       <p className="ptext small-head">
-        {items.length} CBS {items.length === 1 ? "event" : "events"} in {years.length} {years.length === 1 ? "year" : "years"}: {types.map((t) => `${items.filter((e) => e.type === t).length} ${t.toLowerCase()}${items.filter((e) => e.type === t).length === 1 ? "" : "s"}`).join(" and ")}.
+        {items.length} CBS {items.length === 1 ? "event" : "events"} in {years.length} {years.length === 1 ? "year" : "years"}: {types.map((t) => `${items.filter((e) => e.type === t).length} ${/^[A-Z][a-z]/.test(t) ? t[0].toLowerCase() + t.slice(1) : t}${items.filter((e) => e.type === t).length === 1 ? "" : "s"}`).join(" and ")}.
       </p>
       <div className="hist">
         {years.map((y) => (
