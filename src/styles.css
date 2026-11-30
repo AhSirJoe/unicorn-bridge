@@ -567,3 +567,37 @@ svg.net { display: block; width: 100%; height: auto; --m-strong: #ff7a45; --m-wa
 .legend i.l1 { border-top: 1.4px solid #69b4ff; }
 .legend i.cp { width: 14px; height: 14px; margin: 0 10px; border-radius: 4px; border: 2px solid #2bb7ae; }
 .legend i.cs { width: 16px; height: 16px; margin: 0 9px; border-radius: 50%; border: 2.5px solid var(--accent); }
+
+/* For You: top 3 beside the map (compact, both above the fold) */
+.fy-head { margin-bottom: 14px; }
+.fy-head h1 { font-size: 26px; }
+.fy-head p a { color: var(--accent); font-weight: 600; }
+.fy-top { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 16px; align-items: stretch; margin-bottom: 26px; }
+.top3 { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.t3 { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 10px; padding: 14px 16px; transition: border-color 0.2s ease, box-shadow 0.2s ease; }
+.t3:hover { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); box-shadow: 0 6px 22px -14px color-mix(in srgb, var(--accent) 60%, transparent); }
+.t3-n { font-family: var(--display); font-weight: 700; font-size: 20px; line-height: 1; color: var(--accent); padding-top: 6px; }
+.t3-body { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.t3-co { display: flex; gap: 10px; align-items: center; }
+.t3-co .door-co { font-size: 17px; }
+.t3-role { background: var(--sunk); border-radius: 8px; padding: 6px 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.t3-person { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+.t3-why { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fy-map { padding: 12px 14px 6px; display: flex; flex-direction: column; margin: 0; }
+.fy-map-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.fy-map-head a { color: var(--accent); font-weight: 600; text-decoration: none; }
+.fy-map svg { flex: 1; max-height: 470px; }
+.fy-more { font-size: 18px; margin: 0 0 12px; }
+@media (max-width: 900px) {
+  .fy-top { grid-template-columns: 1fr; }
+  .t3-person { grid-template-columns: auto minmax(0, 1fr); }
+  .t3-person .btn { grid-column: 1 / -1; }
+}
+
+/* Pattern callout inside "Your CBS ties": compact, highlighted */
+.pattern { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: start; padding: 14px 18px; margin: 0 0 16px; border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line));
+  background: linear-gradient(120deg, color-mix(in srgb, var(--accent) 10%, var(--surface)), color-mix(in srgb, #b9d9eb 16%, var(--surface))); }
+.pattern .ptext { font-size: 18px; line-height: 1.3; margin: 4px 0 2px; letter-spacing: -0.005em; }
+.pattern-ico { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; color: #fff; font-size: 14px; background: linear-gradient(135deg, #0b2a4a, #1f5fbf); }
+.momentum { grid-template-columns: repeat(3, minmax(0, 1fr)); }

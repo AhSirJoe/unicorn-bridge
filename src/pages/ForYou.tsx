@@ -20,8 +20,10 @@ export default function ForYou() {
   const savedIds = new Set(mySaved.map((s) => s.companyId));
   const targets = (profile?.targetFunctions ?? []).map((f) => fnName(f));
   const roleCount = doors.reduce((n, d) => n + d.row.targetRoles.length, 0);
-  const shown = more ? doors : doors.slice(0, 6);
-
+  // Top 3: your strongest ties first, then the most recent round (both facts about you and the company, not a score).
+  const top = useMemo(() => [...doors].sort((a, b) => b.person.tie.strength - a.person.tie.strength).slice(0, 3), [doors]);
+  const rest = doors.filter((d) => !top.includes(d));
+  const shown = more ? rest : rest.slice(0, 6);
   const openPerson = (id: string) => {
     const next = new URLSearchParams(params);
     next.set("person", id);
@@ -30,47 +32,88 @@ export default function ForYou() {
 
   return (
     <>
-      <div className="page-head">
+      <div className="page-head fy-head">
         <div>
           <div className="eyebrow">For you</div>
-          <h1>{user?.firstName ? `${user.firstName}, here's your way in` : "Your way in"}</h1>
-          <p>
-            {doors.length
-              ? `${doors.length} ${doors.length === 1 ? "company is" : "companies are"} hiring for ${targets.join(" or ")} right now, and each has a CBS person with a warm or strong tie to you. ${roleCount} live ${roleCount === 1 ? "role" : "roles"} in all.`
-              : `Companies hiring for ${targets.join(" or ") || "your target roles"}, each with the warmest CBS person to contact first.`}
+          <h1>{user?.firstName ? `${user.firstName}, your top 3 ways in` : "Your top 3 ways in"}</h1>
+          <p className="small muted">
+            {doors.length} {doors.length === 1 ? "company" : "companies"} hiring in your {targets.length === 1 ? "function" : `${targets.length} functions`}, each with a warm or strong CBS tie · {roleCount} live roles
+            {db.rolesRefreshedAt ? `, checked ${verifiedLabel(db.rolesRefreshedAt)}` : ""} ·{" "}
+            <Link to="/setup" title={targets.join(", ")}>
+              Edit set-up
+            </Link>
           </p>
-          {db.rolesRefreshedAt && (
-            <p className="small muted" style={{ marginTop: 4 }}>
-              Roles checked against each company's job board {verifiedLabel(db.rolesRefreshedAt)}. Listed by most recent funding round.
-            </p>
-          )}
         </div>
-        <Link to="/companies" className="btn ghost">
+        <Link to="/companies" className="btn ghost sm">
           Browse all {db.companies.length} companies
         </Link>
       </div>
 
-      {groups.length > 0 && (
-        <section className="panel hero-map" aria-labelledby="h-map">
-          <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "baseline" }}>
-            <div>
-              <h2 id="h-map" style={{ fontSize: 20 }}>
-                Your warm paths at a glance
-              </h2>
-              <p className="small muted" style={{ marginTop: 4 }}>
-                Closer means a stronger tie. Select anyone to draft a message.
-              </p>
-            </div>
-            <Link to="/map" className="btn ghost sm">
-              Open the full map
-            </Link>
-          </div>
-          <div className="mini-map">
-            <NetSvg groups={groups} savedIds={savedIds} onPerson={openPerson} onCompany={() => {}} compact />
-          </div>
-        </section>
+      {doors.length > 0 && (
+        <div className="fy-top">
+          <ol className="top3" aria-label="Your top 3 companies">
+            {top.map(({ row, person }, i) => {
+              const r = row.targetRoles[0];
+              const first = person.person.name.split(" ")[0];
+              return (
+                <li key={row.c.id} className="card t3">
+                  <span className="t3-n">{i + 1}</span>
+                  <div className="t3-body">
+                    <div className="t3-co">
+                      <CompanyLogo name={row.c.name} size="sm" />
+                      <div style={{ minWidth: 0 }}>
+                        <Link to={`/companies/${row.c.id}`} className="door-co">
+                          {row.c.name}
+                        </Link>
+                        <div className="small muted">
+                          {[row.c.stage, roundDateLabel(row.c.lastRoundDate), row.c.valuationB ? `valued ${billions(row.c.valuationB)}` : ""].filter(Boolean).join(" · ")}
+                        </div>
+                      </div>
+                    </div>
+                    {r && (
+                      <div className="t3-role small">
+                        <b>{r.titleAsPosted.trim()}</b>
+                        {row.targetRoles.length > 1 && <span className="muted"> + {row.targetRoles.length - 1} more for you</span>}
+                      </div>
+                    )}
+                    <div className="t3-person">
+                      <Avatar name={person.person.name} tone={tieClass(person.tie)} />
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+                          <b>{person.person.name}</b>
+                          <TiePill tie={person.tie} />
+                          {person.busy && <BusyTag />}
+                        </div>
+                        <div className="small muted t3-why">{person.tie.reasons[0]?.text}</div>
+                      </div>
+                      <button className="btn accent sm" onClick={() => openPerson(person.person.id)}>
+                        {Icon.send()} Draft to {first}
+                      </button>
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+          {groups.length > 0 && (
+            <section className="panel fy-map" aria-label="Your warm paths">
+              <div className="fy-map-head">
+                <span className="small muted">Your warm paths · closer means a stronger tie</span>
+                <Link to="/map" className="small">
+                  Full map →
+                </Link>
+              </div>
+              <NetSvg groups={groups} savedIds={savedIds} onPerson={openPerson} onCompany={() => {}} compact />
+            </section>
+          )}
+        </div>
       )}
 
+      {rest.length > 0 && (
+        <h2 className="fy-more">
+          More ways in <span className="muted">· {rest.length}</span>
+        </h2>
+      )}
       {doors.length === 0 ? (
         <div className="empty">
           No warm paths match your set-up yet. <Link to="/companies">Browse all companies</Link> or <Link to="/setup">add clubs, past employers and functions</Link> to find more ties.
@@ -140,10 +183,10 @@ export default function ForYou() {
           })}
         </div>
       )}
-      {doors.length > shown.length && (
+      {rest.length > shown.length && (
         <div style={{ textAlign: "center", marginTop: 16 }}>
           <button className="btn ghost" onClick={() => setMore(true)}>
-            Show {doors.length - shown.length} more
+            Show {rest.length - shown.length} more
           </button>
         </div>
       )}

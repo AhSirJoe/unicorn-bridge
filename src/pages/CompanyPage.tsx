@@ -90,7 +90,6 @@ export default function CompanyPage() {
   const newRoles = newRoles30d(c.id, db.roles);
   const pattern = companyPattern(c.id, db);
   const history = db.engagements.filter((e) => e.companyId === c.id);
-  const replies = db.companyReplies30[c.id] ?? 0;
   const shownCbs = peopleAt(c.id, db, ["cbs"]).length;
   const mine = myInteractions.filter((i) => i.companyId === c.id).sort((a, b) => b.date.localeCompare(a.date));
   const openPeer = (pid: string) => setParams((p) => {
@@ -153,15 +152,6 @@ export default function CompanyPage() {
 
       <div className="colayout">
         <div>
-          {pattern && (
-            <section className="pattern" aria-label="Pattern among CBS people here">
-              <div className="eyebrow">What the CBS people here have in common</div>
-              <p className="ptext">{pattern.text}.</p>
-              {pattern.detail && <p className="pdetail">{pattern.detail}.</p>}
-              <p className="small muted">A fact from their profiles, not a recommendation. You draw the conclusion.</p>
-            </section>
-          )}
-
           {history.length > 0 && <CbsHistory items={history} name={c.name} openPerson={openPeer} />}
 
           {/* Overview and funding: reported figures, each with a source and date */}
@@ -228,10 +218,6 @@ export default function CompanyPage() {
               <div>
                 <div className="v">{newRoles}</div>
                 <div className="k">NYC business {newRoles === 1 ? "role" : "roles"} posted in the last 30 days</div>
-              </div>
-              <div>
-                <div className="v">{replies}</div>
-                <div className="k">CBS {replies === 1 ? "reply" : "replies"} logged by students here in the last 30 days</div>
               </div>
             </div>
           </section>
@@ -317,6 +303,18 @@ export default function CompanyPage() {
             <h2 id="h-ties" className="sec-title">
               Your CBS ties
             </h2>
+            {pattern && (
+              <div className="pattern" role="note" aria-label="What the CBS people here have in common">
+                <span className="pattern-ico" aria-hidden="true">✦</span>
+                <div>
+                  <div className="eyebrow">What the CBS people here have in common</div>
+                  <p className="ptext">
+                    {pattern.text}.{pattern.detail ? ` ${pattern.detail}.` : ""}
+                  </p>
+                  <p className="small muted">A fact from their profiles, not a recommendation.</p>
+                </div>
+              </div>
+            )}
             <div className="tiecounts" style={{ marginBottom: 14 }}>
               <div>
                 <div className="n">{counts.cbs}</div>

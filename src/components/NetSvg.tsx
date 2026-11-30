@@ -83,7 +83,7 @@ export function NetSvg({
   const curve = (x: number, y: number) => `M${cx},${cy} Q${(cx + x) / 2 + (y - cy) * 0.12},${(cy + y) / 2 - (x - cx) * 0.12} ${x},${y}`;
 
   return (
-    <svg className={`net${compact ? " compact" : ""}${active ? " focused" : ""}`} viewBox={`0 0 ${W} ${H}`} role="group" aria-label="Network map of your CBS paths into NYC startups">
+    <svg className={`net${compact ? " compact" : ""}${active ? " focused" : ""}`} viewBox={compact ? `70 20 ${W - 140} ${H - 30}` : `0 0 ${W} ${H}`} role="group" aria-label="Network map of your CBS paths into NYC startups">
       <defs>
         <radialGradient id="net-bg" cx="50%" cy="50%" r="50%">
           <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.10" />

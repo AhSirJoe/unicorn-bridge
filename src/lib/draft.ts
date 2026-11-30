@@ -149,47 +149,63 @@ function shortBackground(profile: Profile, tie: Tie): string {
   return tie.sharedEmployers.length ? "" : `${emp}`;
 }
 
-function shortHook(d: DraftInput): string {
-  const { tie, position } = d;
-  if (tie.sharedEmployers[0] && position.kind === "cbs") return `Fellow CBS and ${tie.sharedEmployers[0]} alum here`;
-  if (tie.sharedEmployers[0]) return `Fellow ${tie.sharedEmployers[0]} alum here`;
-  if (tie.sharedClubs[0]) return `Loved your ${clubShort(tie.sharedClubs[0].club!)} talk`;
-  if (position.kind === "peer") return "Fellow CBS student here";
-  if (position.kind === "cbs") return "Fellow CBS here";
-  if (tie.events[0]) return "Saw your talk at CBS";
-  return "CBS student here";
+/** The connection, said plainly: why this person, in one sentence. Only claims what the tie data shows. */
+function relevance(d: DraftInput, withRole = true): string {
+  const { tie, position, company, title } = d;
+  const t = (title || "").split(/,| - | – | \| | \(/)[0].trim();
+  const asRole = withRole && t && t.length <= 42 ? ` as ${/^[AEIOU]/i.test(t) ? "an" : "a"} ${t}` : "";
+  const emp = tie.sharedEmployers[0];
+  const club = tie.sharedClubs[0]?.club;
+  if (emp && position.kind === "cbs") return `We share CBS and ${emp} roots, and your move to ${company.name}${asRole} is exactly the path I hope to take.`;
+  if (emp && position.kind === "peer") return `We share CBS and ${emp} roots, and since you worked at ${company.name}, your take would help me a lot.`;
+  if (emp) return `We both worked at ${emp}, and your move to ${company.name}${asRole} is exactly the path I hope to take.`;
+  if (club) return `Your ${clubShort(club)} talk at CBS stuck with me, and ${company.name} is high on my list.`;
+  if (tie.events[0]) return `Your talk at CBS stuck with me, and ${company.name} is high on my list.`;
+  if (position.kind === "peer") return `We're both at CBS, and since you worked at ${company.name}, your honest take would help me a lot.`;
+  if (position.kind === "cbs" && tie.sameFunction) return `We share CBS roots, and your work at ${company.name}${asRole} is the work I hope to do next.`;
+  if (position.kind === "cbs") return `We share CBS roots, and I'd love to hear how you landed at ${company.name}${asRole}.`;
+  return `I'd love to hear how you landed at ${company.name}${asRole}.`;
 }
 
-/** A connection note that fits LinkedIn's 300-character limit: who I am, why you, one small ask. */
+/** A connection note that fits LinkedIn's 300-character limit: who I am, why you (the connection), one small ask. */
 export function draftLinkedInNote(d: DraftInput): string {
   const { profile, person, company, tie, roles } = d;
   const first = person.name.split(" ")[0];
   const yr = profile.classYear ? ` '${profile.classYear.slice(-2)}` : "";
   const bg = shortBackground(profile, tie);
-  // The hook already names a shared employer, so don't repeat the background.
-  const me = `I'm a CBS${yr} ${profile.program === "EMBA" ? "EMBA" : "MBA"}${bg && !tie.sharedEmployers.length ? ` (${bg})` : ""}`;
+  const prog = profile.program === "EMBA" ? "EMBA" : "MBA";
+  const meLong = `I'm a CBS${yr} ${prog}${bg && !tie.sharedEmployers.length ? ` with a ${bg} background` : ""}`;
+  // "I'm a CBS '27 MBA exploring ..." reads better without a comma unless a background clause precedes it.
+  const sep = meLong === `I'm a CBS${yr} ${prog}` ? "" : ",";
+  const me = `I'm a CBS${yr} ${prog}`;
   const sector = company.sector.split("/")[0].trim();
   const field = sector === sector.toUpperCase() ? sector : sector.toLowerCase();
   const targetRole = roles.find((r) => r.functionId && profile.targetFunctions.includes(r.functionId) && !(profile.needsVisa && r.visaStated === "No"));
   const fnId = targetRole?.functionId ?? profile.targetFunctions[0] ?? "strategy-ops";
   const fn = phrase(fnId);
   const role = targetRole?.titleAsPosted.split(/ [-–—|(] /)[0].trim();
-  const hook = shortHook(d);
+  const why = relevance(d, d.variant !== 1);
+  const q = bg ? `would a ${bg} background fit the team` : "what does the team value most in this role";
   const options: string[] =
     d.variant === 1 && role
       ? [
-          `Hi ${first}! ${hook}. ${me} looking at the ${role} role. Quick q: ${bg ? `would a ${bg} background fit` : "what does the team value most"}? A one-line reply would mean a lot. Thanks!`,
-          `Hi ${first}! ${hook}. Quick q on the ${role} role: ${bg ? `does a ${bg} background fit` : "what matters most"}? One line is plenty. Thanks!`,
+          `Hi ${first}! ${meLong}${sep} applying for the ${role} role at ${company.name}. ${why} Quick question: ${q}? Even a one-line reply would mean a lot. Thanks!`,
+          `Hi ${first}! ${me} applying for the ${role} role. ${why} Quick question: ${q}? A one-line reply would mean a lot. Thanks!`,
+          `Hi ${first}! ${me} applying for the ${role} role. ${why} Quick q: ${q}? Thanks!`,
+          `Hi ${first}! ${me} applying for the ${role} role at ${company.name}. Quick q: ${q}? Thanks!`,
         ]
       : d.variant === 2
         ? [
-            `Hi ${first}! ${hook}. ${me} exploring ${fn}. If ${company.name} has a scoped project this spring, I'd take it on part-time. Open to a quick chat?`,
-            `Hi ${first}! ${hook}. If ${company.name} has a scoped ${fn} project, I'd take it on part-time this spring. Open to a quick chat?`,
+            `Hi ${first}! ${meLong}${sep} exploring ${fn}. ${why} If ${company.name} has a scoped ${fn} project this spring, I'd gladly take it on part-time. Open to a quick chat? Thanks!`,
+            `Hi ${first}! ${me} exploring ${fn}. ${why} If ${company.name} has a scoped project this spring, I'd take it on part-time. Open to a quick chat?`,
+            `Hi ${first}! ${me}. If ${company.name} has a scoped ${fn} project this spring, I'd take it on part-time. Open to a quick chat?`,
           ]
         : [
-            `Hi ${first}! ${hook}. ${me} exploring ${fn} roles in ${field}, and ${company.name} is at the top of my list. Would love 15 min to hear how you got there!`,
-            `Hi ${first}! ${hook}. ${me} exploring ${fn} at ${company.name}. Would love 15 min to hear how you got there!`,
-            `Hi ${first}! ${hook}. Exploring ${fn} at ${company.name}. Open to a quick chat?`,
+            `Hi ${first}! ${meLong}${sep} exploring ${fn} roles in ${field}. ${why} Would you be open to a 15-minute chat in the next few weeks? I'd be grateful for any advice. Thanks!`,
+            `Hi ${first}! ${meLong}${sep} exploring ${fn} roles in ${field}. ${why} Would you be open to a 15-minute chat in the next few weeks? Thanks!`,
+            `Hi ${first}! ${me} exploring ${fn} roles. ${why} Would you be open to a 15-minute chat in the next few weeks? Thanks!`,
+            `Hi ${first}! ${me} exploring ${fn}. ${why} Open to a quick chat? Thanks!`,
+            `Hi ${first}! ${me} exploring ${fn} at ${company.name}. Open to a quick chat?`,
           ];
   return options.find((o) => o.length <= LINKEDIN_LIMIT) ?? options[options.length - 1].slice(0, LINKEDIN_LIMIT);
 }

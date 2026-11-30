@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useBridge, useToast } from "../lib/store";
-import { addDaysISO, cbsLabel, displayTitle, fmtDate, isAwayFromNyc, isVerifiedCbs, liveRoles, tieFor } from "../lib/compute";
+import { addBusinessDaysISO, cbsLabel, displayTitle, fmtDate, isAwayFromNyc, isVerifiedCbs, liveRoles, tieFor } from "../lib/compute";
 import { DRAFT_VARIANTS, LINKEDIN_LIMIT, draftLinkedInNote, draftMessage } from "../lib/draft";
 import type { InteractionType } from "../data/types";
 import { Avatar, Drawer, ExtLink, Source, TiePill, tieClass } from "./ui";
@@ -39,7 +39,7 @@ export default function PersonDrawer({ personId }: { personId: string }) {
     setText(generated);
   }, [generated]);
   const [justSent, setJustSent] = useState<string | null>(null);
-  const [followUp, setFollowUp] = useState(addDaysISO(7));
+  const [followUp, setFollowUp] = useState(addBusinessDaysISO(5));
   const [joining, setJoining] = useState(false);
   useEffect(() => {
     if (person && company) recordEvent("draft_opened", person.id);
@@ -70,7 +70,9 @@ export default function PersonDrawer({ personId }: { personId: string }) {
     }
   };
   const markSent = () => {
-    const id = logInteraction({ personId: person.id, companyId: company.id, type: "Message sent", via: "Mark as sent button", note: `${DRAFT_VARIANTS[variant]} message` });
+    const due = addBusinessDaysISO(5);
+    const id = logInteraction({ personId: person.id, companyId: company.id, type: "Message sent", via: "Mark as sent button", followUpDue: due, note: `${DRAFT_VARIANTS[variant]} message` });
+    setFollowUp(due);
     setJustSent(id);
     toast(`Logged. ${company.name} is now in your pipeline.`);
   };
@@ -155,21 +157,22 @@ export default function PersonDrawer({ personId }: { personId: string }) {
             </b>
             <div className="row" style={{ alignItems: "center" }}>
               <label className="small" htmlFor="fu" style={{ fontWeight: 600 }}>
-                Remind me to follow up on
+                Follow-up reminder set for
               </label>
-              <input id="fu" type="date" className="input" style={{ width: "auto" }} value={followUp} onChange={(e) => setFollowUp(e.target.value)} />
-              <button
-                className="btn sm"
-                onClick={() => {
-                  updateInteraction(justSent, { followUpDue: followUp });
-                  toast(`Follow-up set for ${fmtDate(followUp, { month: "short", day: "numeric" })}`);
-                  setJustSent(null);
+              <input
+                id="fu"
+                type="date"
+                className="input"
+                style={{ width: "auto" }}
+                value={followUp}
+                onChange={(e) => {
+                  setFollowUp(e.target.value);
+                  updateInteraction(justSent, { followUpDue: e.target.value || null });
                 }}
-              >
-                Set reminder
-              </button>
+              />
+              <span className="small muted">5 business days. Change it if you like.</span>
               <button className="linkbtn small" onClick={() => setJustSent(null)}>
-                Skip
+                Done
               </button>
             </div>
           </div>

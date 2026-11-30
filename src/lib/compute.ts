@@ -263,6 +263,16 @@ export const addDaysISO = (n: number, from = new Date()) => {
   d.setDate(d.getDate() + n);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
+/** n business days from today (skips Saturday and Sunday), so a follow-up never lands on a weekend. */
+export const addBusinessDaysISO = (n: number, from = new Date()) => {
+  const d = new Date(from);
+  let left = n;
+  while (left > 0) {
+    d.setDate(d.getDate() + 1);
+    if (d.getDay() !== 0 && d.getDay() !== 6) left--;
+  }
+  return addDaysISO(0, d);
+};
 export function relDays(iso: string) {
   const n = daysSince(iso);
   if (n <= 0) return "today";
