@@ -353,8 +353,8 @@ svg.net { display: block; width: 100%; height: auto; }
 .net line.light { stroke: var(--light); stroke-width: 1.3; stroke-dasharray: 4 4; }
 .net line.ps { stroke: var(--line-2); stroke-width: 1.2; }
 .net g.n { cursor: pointer; }
-.net g.n:focus-visible { outline: none; }
-.net g.n:focus-visible circle, .net g.n:hover circle { stroke: var(--accent); stroke-width: 3.5; }
+.net g.n:focus, .net g.n:focus-visible { outline: none; }
+.net g.n:focus-visible > circle:not(.halo):not(.haloring) { stroke-width: 3.5; }
 .net .p circle { fill: var(--surface); stroke-width: 2; }
 .net .p.strong circle { stroke: var(--strong); fill: var(--strong-soft); }
 .net .p.warm circle { stroke: var(--warm); fill: var(--warm-soft); }
@@ -364,7 +364,6 @@ svg.net { display: block; width: 100%; height: auto; }
 .net .s circle { stroke-width: 2; transition: stroke-width 0.15s; }
 .net .s.saved circle { stroke: var(--accent) !important; stroke-width: 3.5; }
 .net .s .ini { fill: var(--surface); font-size: 12px; font-weight: 600; text-anchor: middle; font-family: var(--mono); pointer-events: none; }
-.net .on circle { stroke: var(--accent) !important; stroke-width: 4 !important; }
 .net .you circle { fill: var(--ink); }
 .net .you text { fill: var(--surface); font-weight: 700; font-size: 15px; text-anchor: middle; font-family: var(--display); }
 .net .dim { opacity: 0.12; transition: opacity 0.2s; }
@@ -559,3 +558,38 @@ table.t td.num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .hitem.visit { border-left-color: #fbbf24; }
 .tag.cbsdna { background: rgba(52, 211, 153, 0.16); color: #059669; border-color: transparent; font-weight: 600; }
 @media (prefers-color-scheme: dark) { .tag.cbsdna { color: #6ee7b7; } }
+
+/* Map v4: brighter, optimistic palette and a glowing selection (no box) */
+.net { --m-strong: #ff7a45; --m-warm: #ffc53d; --m-light: #69c0ff; --m-peer: #36cfc9; }
+.net .e.strong { stroke: var(--m-strong); stroke-width: 3.4; }
+.net .e.warm { stroke: var(--m-warm); stroke-width: 2.4; }
+.net .e.light { stroke: var(--m-light); stroke-width: 1.4; opacity: 0.8; }
+.net .e.peer { stroke: var(--m-peer); }
+.net .p.strong circle { fill: rgba(255, 122, 69, 0.22); stroke: var(--m-strong); }
+.net .p.warm circle { fill: rgba(255, 197, 61, 0.22); stroke: var(--m-warm); }
+.net .p.light circle { fill: rgba(105, 192, 255, 0.2); stroke: var(--m-light); }
+.net .p.peer rect { fill: rgba(54, 207, 201, 0.22); stroke: var(--m-peer); }
+.net line.ps { stroke: rgba(148, 163, 184, 0.35); }
+.net .e.lit { stroke-width: 4.2; filter: drop-shadow(0 0 6px currentColor); }
+.net .e.flow { stroke-dasharray: 10 12 !important; animation: flow 0.8s linear infinite !important; }
+.net line.ps.flow { stroke: #f472b6; stroke-width: 2; stroke-dasharray: 6 8; animation: flow 0.8s linear infinite; }
+.net .halo { animation: breathe 2.2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; pointer-events: none; }
+.net .haloring { fill: none; stroke: #fde68a; stroke-width: 2; stroke-dasharray: 3 5; animation: spin 12s linear infinite; transform-box: fill-box; transform-origin: center; pointer-events: none; }
+.net .lbl.on { font-size: 17px; font-weight: 800; fill: var(--ink); }
+.net .dim { opacity: 0.16; }
+.net .s circle { stroke-width: 2.5; }
+.net .s.saved > circle:last-of-type { stroke: #fde68a; stroke-width: 4; }
+.net .you text { fill: #fff; font-size: 16px; }
+.net .you .pulse { stroke: #ec4899; }
+@keyframes flow { to { stroke-dashoffset: -44; } }
+@keyframes breathe { 0%, 100% { transform: scale(0.92); opacity: 0.85; } 50% { transform: scale(1.08); opacity: 1; } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .net .e.flow, .net line.ps.flow, .net .halo, .net .haloring { animation: none !important; } }
+.legend i.l3 { border-top: 3.4px solid #ff7a45; }
+.legend i.l2 { border-top: 2.4px solid #ffc53d; }
+.legend i.l1 { border-top: 1.6px solid #69c0ff; }
+.legend i.cp { background: rgba(54, 207, 201, 0.3); border-color: #36cfc9; }
+.legend i.cs { background: transparent; border: 3px solid #fde68a; }
+.net .you circle:not(.pulse) { fill: url(#yougrad); }
+.net .s.active > circle:last-of-type { transform: scale(1.18); transform-box: fill-box; transform-origin: center; filter: drop-shadow(0 0 10px rgba(236, 72, 153, 0.65)); }
+.net .haloring { stroke: #ec4899; stroke-width: 2.2; }

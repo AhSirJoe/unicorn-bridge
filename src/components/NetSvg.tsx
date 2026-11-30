@@ -60,6 +60,9 @@ export function NetSvg({
     }
   };
 
+  const activeOf = (id: string | null) => (id ? groups.find((g) => g.c.id === id || g.cards.some((p) => p.person.id === id))?.c.id ?? null : null);
+  const active = activeOf(focus);
+
   const layout = groups.map((g, i) => {
     const a = -Math.PI / 2 + slice * i;
     const nodes = [
@@ -81,9 +84,23 @@ export function NetSvg({
     <svg className={`net${compact ? " compact" : ""}`} viewBox={`0 0 ${W} ${H}`} role="group" aria-label="Network map of your CBS paths into NYC startups">
       <defs>
         <radialGradient id="netglow" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.28" />
-          <stop offset="100%" stopColor="var(--accent)" stopOpacity="0" />
+          <stop offset="0%" stopColor="#c084fc" stopOpacity="0.30" />
+          <stop offset="60%" stopColor="#f472b6" stopOpacity="0.10" />
+          <stop offset="100%" stopColor="#f472b6" stopOpacity="0" />
         </radialGradient>
+        <linearGradient id="yougrad" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#8b5cf6" />
+          <stop offset="55%" stopColor="#ec4899" />
+          <stop offset="100%" stopColor="#f59e0b" />
+        </linearGradient>
+        <radialGradient id="halo" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#f472b6" stopOpacity="0.65" />
+          <stop offset="55%" stopColor="#a78bfa" stopOpacity="0.32" />
+          <stop offset="100%" stopColor="#a78bfa" stopOpacity="0" />
+        </radialGradient>
+        <filter id="soft" x="-50%" y="-50%" width="200%" height="200%">
+          <feGaussianBlur stdDeviation="3" />
+        </filter>
       </defs>
       <circle cx={cx} cy={cy} r={R * 0.55} fill="url(#netglow)" />
       {(["Strong", "Warm", "Light"] as const).map((l) => (
@@ -99,8 +116,8 @@ export function NetSvg({
 
       {/* Edges first, so nodes sit on top */}
       {layout.map(({ g, sx, sy, placed }, gi) => {
-        const dim = focus && focus !== g.c.id && !placed.some((n) => n.kind === "person" && n.p.person.id === focus) ? " dim" : "";
-        const lit = focus && !dim ? " lit" : "";
+        const dim = active && active !== g.c.id ? " dim" : "";
+        const lit = active === g.c.id ? " lit flow" : "";
         return (
           <g key={g.c.id} style={{ animationDelay: `${gi * 40}ms` }} className="edges">
             {placed.map((n) => {
@@ -120,7 +137,8 @@ export function NetSvg({
       {layout.map(({ g, a, sx, sy, placed }) => {
         const co = Math.cos(a),
           si = Math.sin(a);
-        const dim = focus && focus !== g.c.id && !placed.some((n) => n.kind === "person" && n.p.person.id === focus) ? " dim" : "";
+        const dim = active && active !== g.c.id ? " dim" : "";
+        const isActive = active === g.c.id;
         const anchor = co > 0.25 ? "start" : co < -0.25 ? "end" : "middle";
         const size = 18 + Math.min(14, g.roles * 1.2);
         const lx = sx + (size + 10) * co,
@@ -177,7 +195,7 @@ export function NetSvg({
               )
             )}
             <g
-              className={`n s${savedIds.has(g.c.id) ? " saved" : ""}${selected === g.c.id ? " on" : ""}${dim}`}
+              className={`n s${savedIds.has(g.c.id) ? " saved" : ""}${isActive ? " active" : ""}${dim}`}
               tabIndex={0}
               role="button"
               aria-label={`${g.c.name}, ${paths} ${paths === 1 ? "path" : "paths"}, ${g.roles} roles in your functions`}
@@ -186,11 +204,17 @@ export function NetSvg({
               onMouseEnter={() => setHover(g.c.id)}
               onMouseLeave={() => setHover(null)}
             >
-              <circle cx={sx} cy={sy} r={size} style={{ fill: `hsl(${hue} 55% 20%)`, stroke: `hsl(${hue} 70% 62%)` }} />
-              <text className="ini" x={sx} y={sy + 4} style={{ fill: `hsl(${hue} 85% 84%)` }}>
+              {isActive && (
+                <>
+                  <circle className="halo" cx={sx} cy={sy} r={size + 38} fill="url(#halo)" />
+                  <circle className="haloring" cx={sx} cy={sy} r={size + 8} />
+                </>
+              )}
+              <circle cx={sx} cy={sy} r={size} style={{ fill: `hsl(${hue} 90% ${isActive ? 62 : 55}%)`, stroke: `hsl(${hue} 95% 82%)` }} />
+              <text className="ini" x={sx} y={sy + 4} style={{ fill: `hsl(${hue} 60% 14%)` }}>
                 {g.c.name.replace(/[^A-Za-z0-9]/g, "").slice(0, 2).toUpperCase()}
               </text>
-              <text className="lbl" textAnchor={anchor} x={lx} y={ly}>
+              <text className={`lbl${isActive ? " on" : ""}`} textAnchor={anchor} x={lx} y={ly}>
                 {g.c.name}
               </text>
               {!compact && (
@@ -205,7 +229,7 @@ export function NetSvg({
       })}
       <g className="you">
         <circle className="pulse" cx={cx} cy={cy} r={40} />
-        <circle cx={cx} cy={cy} r={38} />
+        <circle cx={cx} cy={cy} r={38} fill="url(#yougrad)" />
         <text x={cx} y={cy + 6}>
           You
         </text>
