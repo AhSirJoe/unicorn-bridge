@@ -61,6 +61,9 @@ export interface Company {
   priorValuationDate: string | null;
   valuationDate: string | null;
   valuationSourceUrl: string | null;
+  headcountBand: string | null; // LinkedIn-style band, e.g. "51-200"
+  headcountSourceUrl: string | null;
+  headcountAsOf: string | null;
   priorRoundLabel: string | null;
   priorRoundDate: string | null;
   priorRoundSourceUrl: string | null;

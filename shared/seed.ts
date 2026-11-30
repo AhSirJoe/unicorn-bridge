@@ -64,6 +64,7 @@ export interface CompanyRec {
   total_raised_musd: number | null; investors: string | null; valuation_busd: number | null;
   prior_valuation_busd: number | null; prior_valuation_date: string | null;
   valuation_date: string | null; valuation_source_url: string | null; prior_round_label: string | null; prior_round_date: string | null; prior_round_source_url: string | null;
+  headcount_band: string | null; headcount_source_url: string | null; headcount_as_of: string | null;
   source_url: string; data_source: string; last_verified: string; linkedin_url: string | null;
   cbs_lookup: string; cbs_people_found: number | null; ats: string | null; ats_token: string | null;
   ats_api_url: string | null; ats_confidence: string | null; careers_page_url: string | null;
@@ -109,6 +110,15 @@ const num = (v: string | undefined) => {
   return Number.isFinite(n) ? n : null;
 };
 const str = (v: string | undefined) => (v === undefined || v.trim() === "" ? null : v.trim());
+/** LinkedIn's company-size bands. Accepts "11-50", "11–50" or "11-50 employees"; anything else is dropped with a warning. */
+export const HEADCOUNT_BANDS = ["1-10", "11-50", "51-200", "201-500", "501-1,000", "1,001-5,000", "5,001-10,000", "10,001+"];
+export function headcountBand(v: string | undefined): string | null | undefined {
+  const t = str(v);
+  if (!t) return null;
+  const k = t.replace(/employees?/i, "").replace(/[–—]/g, "-").replace(/,/g, "").replace(/\s/g, "");
+  const hit = HEADCOUNT_BANDS.find((b) => b.replace(/,/g, "") === k);
+  return hit ?? undefined;
+}
 const yes = (v: string | undefined) => /^(yes|true|1)$/i.test((v ?? "").trim());
 
 const REQUIRED: Record<string, string[]> = {
@@ -158,6 +168,8 @@ export function buildBundle(input: SeedInput): { bundle: SeedBundle; report: Imp
   dupes(input.Position, "position_id", "Position");
   if (input.Role) dupes(input.Role, "role_id", "Role");
 
+  for (const c of input.Company)
+    if (headcountBand(c.headcount_band) === undefined) warnings.push(`Company ${c.company_id}: headcount "${c.headcount_band}" isn't a LinkedIn band (${HEADCOUNT_BANDS.join(", ")}), left blank`);
   const companies: CompanyRec[] = input.Company.map((c) => ({
     id: c.company_id,
     name: c.name,
@@ -178,6 +190,9 @@ export function buildBundle(input: SeedInput): { bundle: SeedBundle; report: Imp
     prior_round_label: str(c.prior_round_label),
     prior_round_date: str(c.prior_round_date),
     prior_round_source_url: str(c.prior_round_source_url),
+    headcount_band: headcountBand(c.headcount_band) ?? null,
+    headcount_source_url: str(c.headcount_source_url),
+    headcount_as_of: str(c.headcount_as_of),
     source_url: c.source_url,
     data_source: c.data_source ?? "",
     last_verified: c.last_verified,
@@ -256,9 +271,10 @@ export function buildBundle(input: SeedInput): { bundle: SeedBundle; report: Imp
       person = {
         id: `S-${a.affiliation_id}`,
         name: a.speaker_name,
-        linkedin_url: null,
+        linkedin_url: /linkedin\.com\/in\//i.test(a.source_url || "") ? a.source_url : null,
         headline: `${a.speaker_title} at ${a.company_name}`,
-        cbs_program: null,
+        // Optional: a Columbia tie the team confirmed (e.g. "Columbia alum"); shown as the label, never as CBS.
+        cbs_program: /^columbia\b/i.test(a.speaker_program || "") ? a.speaker_program : null,
         cbs_class_year: null,
         profile_checked: 0,
         current_title: a.speaker_title,

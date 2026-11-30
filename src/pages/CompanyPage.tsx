@@ -113,6 +113,19 @@ export default function CompanyPage() {
             <span>{c.sector}</span>
             <span>{c.hq}</span>
             {c.stage && <span>{c.stage}</span>}
+            {c.headcountBand && (
+              <span title={`Team size as a LinkedIn-style band${c.headcountAsOf ? `, as of ${roundDateLabel(c.headcountAsOf)}` : ""}. Trackers differ; the band is the safest read.`}>
+                {c.headcountBand} employees
+                {c.headcountSourceUrl && (
+                  <>
+                    {" "}
+                    <ExtLink href={c.headcountSourceUrl} className="src">
+                      source
+                    </ExtLink>
+                  </>
+                )}
+              </span>
+            )}
             <span>
               {cbsTieCount(c.id, db)} CBS {cbsTieCount(c.id, db) === 1 ? "person" : "people"}
             </span>
