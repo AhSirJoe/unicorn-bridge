@@ -6,26 +6,11 @@ import { Icon } from "./icons";
 
 /** Unicorn Bridge mark: a unicorn horn rising from a bridge, in CBS blue. */
 export function BridgeMark({ size = 28 }: { size?: number; dark?: boolean }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
-      <defs>
-        <linearGradient id="ub-bg" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#0B2A4A" />
-          <stop offset="1" stopColor="#1F5FBF" />
-        </linearGradient>
-      </defs>
-      <rect width="64" height="64" rx="15" fill="url(#ub-bg)" />
-      <path d="M32 8 L37.6 31 H26.4 Z" fill="#B9D9EB" />
-      <path d="M28.2 26 L36.2 23.6 M29.4 20.6 L34.9 19 M30.6 15.3 L33.5 14.4" stroke="#1F5FBF" strokeWidth="1.5" strokeLinecap="round" />
-      <path d="M8 46 C16 32 24 29.5 32 29.5 C40 29.5 48 32 56 46" fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" />
-      <path d="M6 46 H58" stroke="#fff" strokeWidth="4" strokeLinecap="round" />
-      <path d="M14 46 V38 M20 46 V33 M44 46 V33 M50 46 V38" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" opacity=".85" />
-    </svg>
-  );
+  // The unicorn-on-the-bridge app icon (public/icon-*.png); corners are already transparent.
+  return <img src={size > 64 ? "/icon-512.png" : "/icon-192.png"} width={size} height={size} alt="" aria-hidden="true" style={{ display: "block", borderRadius: "22%" }} />;
 }
 
 /* ---------- Small pieces ---------- */
-export const tieClass = (t: Pick<Tie, "label">) => t.label.toLowerCase();
 
 export function TiePill({ tie, suffix = "" }: { tie: Pick<Tie, "label" | "strength">; suffix?: string }) {
   if (tie.label === "None") return null;

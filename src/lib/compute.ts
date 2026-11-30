@@ -301,6 +301,9 @@ export function thisWeekRange(now = new Date()) {
 }
 
 /** The one-line CBS label on a card. */
+/** CSS class for a tie ("strong", "warm", "light"). */
+export const tieClass = (t: Pick<Tie, "label">) => t.label.toLowerCase();
+
 export function cbsLine(d: Pick<PersonCardData, "person" | "position">) {
   if (d.position.kind === "peer") return "Current CBS student";
   if (d.position.kind === "speaker") return d.person.cbsProgram && /^columbia\b/i.test(d.person.cbsProgram) ? `${cbsLabel(d.person)} · spoke at a CBS event` : "Spoke at a CBS event";

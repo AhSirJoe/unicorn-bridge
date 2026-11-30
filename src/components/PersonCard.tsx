@@ -2,7 +2,8 @@ import { useSearchParams } from "react-router-dom";
 import type { PersonCardData } from "../lib/compute";
 import { cbsLine, displayTitle, fmtDate, isAwayFromNyc } from "../lib/compute";
 import { useBridge } from "../lib/store";
-import { Avatar, ExtLink, TiePill, tieClass } from "./ui";
+import { Avatar, ExtLink, TiePill } from "./ui";
+import { tieClass } from "../lib/compute";
 import { Icon } from "./icons";
 
 /** A suggestion, not a count: shown when a contact passes the CMC's weekly threshold. */
