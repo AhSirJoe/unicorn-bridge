@@ -4,3 +4,8 @@ dist
 .DS_Store
 *.log
 *.tsbuildinfo
+
+# Real seed data: never commit (public repo)
+data/
+.wrangler/
+.dev.vars

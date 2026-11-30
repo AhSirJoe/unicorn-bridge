@@ -1,0 +1,6 @@
+# Copy to .dev.vars for local development (never commit .dev.vars)
+AUTH_MODE=dev
+# Comma-separated emails that get the Product team view locally
+TEAM_EMAILS=test27@gsb.columbia.edu
+# Optional: enables AI classification in the refresh jobs
+ANTHROPIC_API_KEY=

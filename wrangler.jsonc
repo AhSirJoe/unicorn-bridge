@@ -1,0 +1,24 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "project-bridge",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "bridge", "database_id": "local-only-replace-on-first-deploy", "migrations_dir": "migrations" }
+  ],
+  "r2_buckets": [{ "binding": "RESUMES", "bucket_name": "bridge-resumes" }],
+  // Weekly roles refresh: Mondays 10:00 UTC (5am New York)
+  "triggers": { "crons": ["0 10 * * 1"] },
+  "vars": {
+    "AUTH_MODE": "access",
+    "ACCESS_TEAM_DOMAIN": "",
+    "ACCESS_AUD": "",
+    "TEAM_EMAILS": ""
+  },
+  "observability": { "enabled": true }
+}
