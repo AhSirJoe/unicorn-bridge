@@ -44,7 +44,7 @@ const SOCIAL = /^(FOOTBALL|OSA|GOURMET|CBSARTSOCIETY|SPIRITS)$/;
 export async function importSpeakerCandidates(env: Env) {
   // Reading panels and fireside chats needs judgment (who is a speaker, which company, is it a startup), so this step needs AI.
   if (!env.ANTHROPIC_API_KEY) throw new Error("Add ANTHROPIC_API_KEY to read speakers from event descriptions. Speaker ties can still be added by hand in Affiliation.csv.");
-  const res = await fetch(CBS_FEED, { headers: { "User-Agent": "ProjectBridge/1.0 (CBS student project)" } });
+  const res = await fetch(CBS_FEED, { headers: { "User-Agent": "UnicornBridge/1.0 (CBS student project)" } });
   if (!res.ok) throw new Error(`Feed HTTP ${res.status}`);
   const events = parseIcs(await res.text()).filter((e) => !SOCIAL.test(e.club) && SPEAKER_HINT.test(`${e.title} ${e.description.slice(0, 1500)}`));
   const known = new Set(

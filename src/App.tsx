@@ -82,9 +82,9 @@ function Shell() {
     <>
       <div className="bar">
         <div className="wrap">
-          <Link to="/for-you" className="brand" aria-label="Project Bridge home">
+          <Link to="/for-you" className="brand" aria-label="Unicorn Bridge home">
             <BridgeMark />
-            <b>Project Bridge</b>
+            <b>Unicorn Bridge</b>
           </Link>
           <nav className="nav" aria-label="Main">
             <NavLink to="/for-you">{Icon.door()}For you</NavLink>
@@ -132,7 +132,7 @@ function Shell() {
 
       <footer className="foot">
         <div className="wrap">
-          <span>Project Bridge · CBS Prompt to Product, Team 12</span>
+          <span>Unicorn Bridge · CBS Prompt to Product, Team 12</span>
           <span>Public professional information only. Every fact shows its source and date.</span>
           <span style={{ flex: 1 }} />
           <Link to="/remove">Listed here? Ask to be removed</Link>

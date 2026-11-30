@@ -1,5 +1,5 @@
 /*
- * Data model for Project Bridge (BRD Section 6, adapted to the MVP seed data v3).
+ * Data model for Unicorn Bridge (BRD Section 6, adapted to the MVP seed data v3).
  * Collected data comes from the API (/api/data); the database is Cloudflare D1.
  * Computed values (tie strength, role status, momentum, patterns) live in src/lib/compute.ts.
  */

@@ -30,13 +30,13 @@ export default function RemoveMe() {
     <div className="removeme">
       <div className="panel" style={{ maxWidth: 560, margin: "48px auto", padding: 28, display: "flex", flexDirection: "column", gap: 16 }}>
         <Link to="/" className="brand" style={{ display: "flex", gap: 10, alignItems: "center", textDecoration: "none", color: "var(--ink)" }}>
-          <BridgeMark /> <b>Project Bridge</b>
+          <BridgeMark /> <b>Unicorn Bridge</b>
         </Link>
         {done === null ? (
           <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
             <h1 style={{ fontSize: 26 }}>Ask to be removed</h1>
             <p className="muted">
-              Project Bridge is a Columbia Business School student project that helps CBS students find people at New York startups. It lists public professional information only: name,
+              Unicorn Bridge is a Columbia Business School student project that helps CBS students find people at New York startups. It lists public professional information only: name,
               title and a public profile link. If you'd rather not appear, tell us here. You'll be hidden everywhere within 48 hours.
             </p>
             <label className="field">

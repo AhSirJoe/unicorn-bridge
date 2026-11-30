@@ -44,7 +44,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 const titleKey = (t: string) => t.trim().toLowerCase().replace(/\s+/g, " ");
 
 async function fetchBoard(c: CompanyBoard): Promise<Posting[]> {
-  const res = await fetch(c.ats_api_url, { headers: { "User-Agent": "ProjectBridge/1.0 (CBS student project)", Accept: "application/json" } });
+  const res = await fetch(c.ats_api_url, { headers: { "User-Agent": "UnicornBridge/1.0 (CBS student project)", Accept: "application/json" } });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const data = (await res.json()) as unknown;
   if (c.ats === "greenhouse") {

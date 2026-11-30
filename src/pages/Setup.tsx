@@ -106,7 +106,7 @@ export default function Setup() {
         <div className="wrap">
           <span className="brand">
             <BridgeMark />
-            <b>Project Bridge</b>
+            <b>Unicorn Bridge</b>
           </span>
           <span className="spacer" />
           {editing ? (

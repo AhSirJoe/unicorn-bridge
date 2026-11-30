@@ -1,6 +1,6 @@
-# Project Bridge
+# Unicorn Bridge
 
-Your CBS way into NYC startups. A map of New York's venture-backed startups and the CBS people who can open their doors, built for the Startup Seeker persona in the Team 12 BRD (Prompt to Product, fall 2026).
+Your CBS way into NYC startups. (Formerly Project Bridge.) A map of New York's venture-backed startups and the CBS people who can open their doors, built for the Startup Seeker persona in the Team 12 BRD (Prompt to Product, fall 2026).
 
 This version runs on **real data**: 134 NYC companies, the CBS-affiliated people LinkedIn lists at them, speakers from CBS events, and about 1,150 live business roles pulled from each company's own job board.
 
@@ -108,7 +108,7 @@ One-time setup (account owner):
    npm run deploy
    ```
 
-5. Sign-in: in the dashboard, Workers & Pages → project-bridge → Settings → Domains & Routes → **Enable Cloudflare Access** on the workers.dev URL. Edit the policy: Include → Emails ending in `@columbia.edu` and `@gsb.columbia.edu`; login method One-time PIN. Add a second Access application for the path `/remove` and `/api/removal` with a **Bypass** policy, so people who are listed can ask to be removed without a Columbia email.
+5. Sign-in: in the dashboard, Workers & Pages → unicorn-bridge → Settings → Domains & Routes → **Enable Cloudflare Access** on the workers.dev URL. Edit the policy: Include → Emails ending in `@columbia.edu` and `@gsb.columbia.edu`; login method One-time PIN. Add a second Access application for the path `/remove` and `/api/removal` with a **Bypass** policy, so people who are listed can ask to be removed without a Columbia email.
 6. Set the Worker variables: `ACCESS_TEAM_DOMAIN` (your `<team>.cloudflareaccess.com`), `ACCESS_AUD` (the application's audience tag), `TEAM_EMAILS`, and the secret `ANTHROPIC_API_KEY` (`npx wrangler secret put ANTHROPIC_API_KEY`).
 
 The roles refresh needs the Workers Paid plan ($5/month): the free plan allows 10 ms of CPU and 50 outside requests per run, and the refresh calls 91 job boards.

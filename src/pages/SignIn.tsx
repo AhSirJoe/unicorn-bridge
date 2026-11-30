@@ -45,10 +45,10 @@ export default function SignIn() {
       <section className="story">
         <div className="brand">
           <BridgeMark size={32} dark />
-          <b>Project Bridge</b>
+          <b>Unicorn Bridge</b>
         </div>
         <h1>
-          Project Bridge: your CBS way into <em>NYC startups</em>
+          Unicorn Bridge: your CBS way into <em>NYC startups</em>
         </h1>
         <p className="lede">A map of New York's high-growth startups and the CBS people who can open their doors. Start from the company, not the job title.</p>
         <ul>

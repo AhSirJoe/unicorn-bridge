@@ -94,13 +94,28 @@ export const Icon = {
   ),
 };
 
-export function BridgeMark({ size = 28, dark = false }: { size?: number; dark?: boolean }) {
+/** Unicorn Bridge mark: a unicorn horn rising from a bridge, on a violet-to-gold gradient. */
+export function BridgeMark({ size = 28 }: { size?: number; dark?: boolean }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
-      <rect width="32" height="32" rx="8" fill={dark ? "#ffffff" : "var(--ink)"} />
-      <path d="M6 21c3-7 7-10 10-10s7 3 10 10" fill="none" stroke="#7DB4F5" strokeWidth="2.6" strokeLinecap="round" />
-      <path d="M6 21h20" stroke={dark ? "#0E1B2C" : "var(--surface)"} strokeWidth="2.6" strokeLinecap="round" />
-      <path d="M11 21v-5.2M16 21v-8.2M21 21v-5.2" stroke={dark ? "#0E1B2C" : "var(--surface)"} strokeWidth="1.8" strokeLinecap="round" />
+    <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
+      <defs>
+        <linearGradient id="ub-bg" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#7C3AED" />
+          <stop offset=".55" stopColor="#EC4899" />
+          <stop offset="1" stopColor="#F59E0B" />
+        </linearGradient>
+        <linearGradient id="ub-horn" x1="0" y1="1" x2="0" y2="0">
+          <stop offset="0" stopColor="#FDE68A" />
+          <stop offset="1" stopColor="#FFFFFF" />
+        </linearGradient>
+      </defs>
+      <rect width="64" height="64" rx="15" fill="url(#ub-bg)" />
+      <path d="M32 8 L37.6 31 H26.4 Z" fill="url(#ub-horn)" />
+      <path d="M28.2 26 L36.2 23.6 M29.4 20.6 L34.9 19 M30.6 15.3 L33.5 14.4" stroke="#F59E0B" strokeWidth="1.5" strokeLinecap="round" />
+      <path d="M8 46 C16 32 24 29.5 32 29.5 C40 29.5 48 32 56 46" fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" />
+      <path d="M6 46 H58" stroke="#fff" strokeWidth="4" strokeLinecap="round" />
+      <path d="M14 46 V38 M20 46 V33 M44 46 V33 M50 46 V38" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" opacity=".9" />
+      <path d="M50 10 l1.4 3.2 3.2 1.4 -3.2 1.4 -1.4 3.2 -1.4 -3.2 -3.2 -1.4 3.2 -1.4z" fill="#fff" />
     </svg>
   );
 }
