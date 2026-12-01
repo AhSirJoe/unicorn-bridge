@@ -12,19 +12,19 @@ A working branch. It does **not** replace `main` or the live Vercel site; nothin
 | Live roles | Refreshed from each company's own job board (Greenhouse, Ashby, Lever), NYC and remote US only (a remote posting titled for another market, like "Account Executive - UAE", is left out), on a schedule the CMC sets (monthly by default; daily to monthly), plus a "Refresh now" button. Titles read into 8 business functions. Pay and visa only when the posting states them. |
 | Sign-in | Cloudflare Access with a one-time code to a Columbia email. No passwords stored. |
 | Set-up | Several target functions (each defined), job types, sectors, clubs, visa need. A resume upload fills past employers and is kept privately so it can be reused on interest lists; the student can remove it anytime. |
-| Network map (the landing page) | You at the center, CBS people on rings by tie strength, companies outside, bubble size = number of CBS people there. Two views: companies hiring in your functions, and your own pipeline. Shows the 16 companies with your strongest ties and says how many match in total. |
+| Network map (the landing page) | You at the center, CBS people on rings by tie strength, companies outside, bubble size = number of CBS people and speakers there. Two views: companies hiring in your functions, and your own pipeline. Shows the 16 companies with your strongest ties and says how many match in total. |
 | Company page | Facts as tags (sector, HQ, stage, team size, CBS people, LinkedIn), sourced funding, momentum facts (no score), roles filterable by function and job type, "what the CBS people here have in common", CBS history for companies that came to campus. |
 | Outreach | Opening a person shows the company's open roles. "Ask about this role" picks the exact posting for the draft. LinkedIn notes stay under 300 characters and name the real connection. Mark as sent sets a follow-up 5 business days out. |
 | My pipeline | A smart table: one row per saved company, the people you contacted nested under it with a stage (Reached out, Has responded, Chat scheduled), follow-up date and notes, all editable in place. "Roles & status" tracks the open roles you care about as Interested, Applied, Interviewing or Offer. Drag rows (or use the arrow keys) to set your own priority order. |
 | Speakers | CBS event speakers and club guests count as ties once reviewed, including upcoming talks ("Speaking at CBS AlleyCon 2027"). |
 | CMC view (top right) | Demand vs supply by company, "Companies to approach" with a drafted invitation, messages this week, no outreach in 90 days, applications per company (counts only), the "busy" threshold, the inclusion bar, the refresh schedule, **Add a company**, and download/upload of every data table (alumni, speakers, CBS events). |
-| Privacy | Anyone listed can remove themselves on a public page that needs no sign-in (its own small Worker, `remove/`), linked from the footer and every person. The CMC sees counts, never student names. Simulated demo activity is labeled on the CMC page, which also gives the real counts; the team funnel counts real students only. |
+| Privacy | Anyone listed can remove themselves on a public page that needs no sign-in (its own small Worker, `remove/`), linked from the footer and every person. The CMC sees counts, never student names. The Product team funnel counts real students only. |
 
 ## Changed
 
 - Renamed to **Unicorn Bridge**, with a unicorn-on-the-bridge icon in CBS blue.
 - Sample data in the browser replaced by a Worker API with a D1 database.
-- Tie strength is a rule anyone can read: a CBS link plus shared ground (same past employer, a talk at your club, your target function). Shown as Strong, Warm or Light, never as points. Because it depends on each student's set-up, two students see different maps.
+- Tie strength is a rule anyone can read. Everyone shown has a CBS link; a tie is Strong with 2 or more things in common (a shared past employer, a talk at a club you're in, your target function), Warm with one (or for any CBS person), Light for a speaker with nothing in common yet. Because it depends on each student's set-up, two students see different maps. Every metric is defined on the in-app page **How Bridge counts** (footer), which renders `docs/METRICS.md`.
 - Companies are never scored or ranked. Every sort is one stated fact.
 - People's titles show the role part of their public LinkedIn headline ("CRO @ Headway | ex-Bain" reads "CRO"); the stored data is unchanged.
 - A role counts as Unverified only after it misses a scheduled refresh (the CMC's interval plus 3 days, at least 14), so a monthly refresh doesn't hide roles mid-month.
@@ -32,7 +32,7 @@ A working branch. It does **not** replace `main` or the live Vercel site; nothin
 ## Removed
 
 - The For You page (sign-in lands on the network map).
-- Mock people, roles and activity. The CMC view can show clearly separate simulated students for the presentation and clears them in one click (Product team view).
+- Mock people, roles and activity. For the presentation, the Product team view can load simulated students into the CMC view only, and clears them in one click.
 
 ## Not built yet
 

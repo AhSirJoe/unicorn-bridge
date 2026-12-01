@@ -42,6 +42,8 @@ export default function Directory() {
   const fund = params.get("fund") ?? "";
   const unicorn = params.get("unicorn") === "1";
   const withPeople = params.get("people") === "1";
+  // "Open roles now": a live role in the selected functions (and job types), not just a function the company hires for.
+  const hiringNow = params.get("hiring") === "1";
   const sectors = listParam("sec", profile?.sectors ?? []);
   const q = params.get("q") ?? "";
   const sort = params.get("sort") ?? "ties";
@@ -71,16 +73,17 @@ export default function Directory() {
         .filter((x) => !minRaised || (x.c.totalRaised ?? 0) >= minRaised)
         .filter((x) => !unicorn || (x.c.valuationB ?? 0) >= 1)
         .filter((x) => !withPeople || x.ties > 0 || x.peers.length > 0)
+        .filter((x) => !hiringNow || x.live.some((r) => (!fns.length || (r.functionId && fns.includes(r.functionId))) && (!types.length || types.includes(r.jobType))))
         .filter((x) => !ql || [x.c.name, x.c.oneLiner, x.c.sector, x.c.hq, x.c.investors ?? "", ...x.live.map((r) => r.titleAsPosted), ...x.hired.map(fnName)].join(" ").toLowerCase().includes(ql)),
       sort
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [all, fns.join(), stages.join(), types.join(), visas.join(), sectors.join(), fund, unicorn, withPeople, q, sort]);
+  }, [all, fns.join(), stages.join(), types.join(), visas.join(), sectors.join(), fund, unicorn, withPeople, hiringNow, q, sort]);
 
   const usingTargets = params.get("fn") === null && targets.length > 0;
   const usingVisa = params.get("visa") === null && !!profile?.needsVisa;
-  const nFilters = fns.length + stages.length + types.length + visas.length + sectors.length + (fund ? 1 : 0) + (unicorn ? 1 : 0) + (withPeople ? 1 : 0);
-  const clearAll = () => set({ fn: "any", visa: "any", sec: "any", stage: null, type: null, fund: null, unicorn: null, people: null, q: null });
+  const nFilters = fns.length + stages.length + types.length + visas.length + sectors.length + (fund ? 1 : 0) + (unicorn ? 1 : 0) + (withPeople ? 1 : 0) + (hiringNow ? 1 : 0);
+  const clearAll = () => set({ fn: "any", visa: "any", sec: "any", stage: null, type: null, fund: null, unicorn: null, people: null, hiring: null, q: null });
 
   const filters = (
     <>
@@ -102,6 +105,11 @@ export default function Directory() {
               {f.short}
             </button>
           ))}
+        </div>
+        <div className="chips">
+          <button className="chip" aria-pressed={hiringNow} onClick={() => set({ hiring: hiringNow ? null : "1" })} title="Only companies with a live posting in the functions above right now">
+            Open roles now
+          </button>
         </div>
       </div>
       <div className="grp">

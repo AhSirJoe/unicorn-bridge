@@ -15,6 +15,7 @@ export interface NetGroup {
   peers: PeerNode[];
   roles: number; // live roles in the student's functions
   cbs: number; // CBS people and speakers at the company: sets the bubble size
+  cbsLabel: string; // "3 CBS people · 1 speaker", as on the company page
 }
 
 /** Rings by tie strength: the closer a person sits to you, the stronger the tie. Classmates sit on the warm ring. */
@@ -77,7 +78,9 @@ export function NetSvg({
     const placed = nodes.map((n, j) => {
       const t = nodes.length === 1 ? 0 : j / (nodes.length - 1) - 0.5;
       const ang = a + t * spread;
-      const r = R * RING[n.label] + (nodes.length > 2 ? (j % 2 ? 12 : -8) : 0);
+      // Within the Warm ring, someone with one thing in common sits a little closer than someone with none.
+      const nudge = n.kind === "person" && n.label === "Warm" ? (n.p.tie.sharedGround >= 1 ? -0.04 : 0.03) : 0;
+      const r = R * (RING[n.label] + nudge) + (nodes.length > 2 ? (j % 2 ? 12 : -8) : 0);
       return { ...n, x: cx + r * Math.cos(ang), y: cy + r * Math.sin(ang) };
     });
     return { g, a, sx: cx + R * Math.cos(a), sy: cy + R * Math.sin(a), placed };
@@ -182,7 +185,7 @@ export function NetSvg({
               className={`n s${savedIds.has(g.c.id) ? " saved" : ""}`}
               tabIndex={0}
               role="button"
-              aria-label={`${g.c.name}, ${g.cbs} CBS ${g.cbs === 1 ? "person" : "people"}`}
+              aria-label={`${g.c.name}, ${g.cbsLabel}`}
               onClick={() => onCompany?.(g.c.id)}
               onKeyDown={(e) => key(e, () => onCompany?.(g.c.id))}
               onMouseEnter={() => setHover(g.c.id)}
@@ -233,7 +236,7 @@ export function TieLegend({ showNodes = true }: { showNodes?: boolean }) {
           </div>
           <div>
             <i className="cs" />
-            Company (larger = more CBS people there; ♥ ring = in your pipeline)
+            Company (larger = more CBS people and speakers there; ♥ ring = in your pipeline)
           </div>
         </>
       )}

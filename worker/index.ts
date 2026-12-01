@@ -463,13 +463,6 @@ on("GET", "/api/cmc", async ({ env }) => {
   const refreshEveryDays = Number((await env.DB.prepare("SELECT value FROM setting WHERE key = 'refresh_every_days'").first<{ value: string }>())?.value ?? 30);
   const lastRefresh = (await env.DB.prepare("SELECT finished_at FROM refresh_run WHERE kind = 'roles' AND finished_at IS NOT NULL ORDER BY finished_at DESC LIMIT 1").first<{ finished_at: string }>())?.finished_at ?? null;
   const demo = (await env.DB.prepare("SELECT COUNT(*) AS n FROM app_user WHERE id LIKE 'demo-%'").first<{ n: number }>())?.n ?? 0;
-  // Real students only, so the page can say plainly how much of what it shows is simulated.
-  const real = await env.DB.prepare(
-    `SELECT (SELECT COUNT(*) FROM profile WHERE user_id NOT LIKE 'demo-%') AS students,
-      (SELECT COUNT(*) FROM interaction WHERE type = 'Message sent' AND date >= ? AND user_id NOT LIKE 'demo-%') AS messages7,
-      (SELECT COUNT(*) FROM interest WHERE removed IS NULL AND user_id NOT LIKE 'demo-%') AS interest,
-      (SELECT COUNT(DISTINCT user_id) FROM interaction WHERE date >= ? AND user_id NOT LIKE 'demo-%') AS weeklyActive`
-  ).bind(week, week).first<Record<string, number>>();
   const [perCompany, tied, busy, students] = await env.DB.batch<Record<string, unknown>>([
     env.DB.prepare(
       `SELECT c.id, c.name, c.stage, c.open_nyc_business_roles AS roles,
@@ -479,7 +472,9 @@ on("GET", "/api/cmc", async ({ env }) => {
         (SELECT COUNT(*) FROM interaction x WHERE x.company_id = c.id AND x.type = 'Reply' AND x.date >= ?) AS replies30,
         (SELECT MAX(date) FROM interaction x WHERE x.company_id = c.id) AS last_outreach,
         (SELECT COUNT(DISTINCT t.user_id) FROM role_track t WHERE t.company_id = c.id AND t.status != 'Interested') AS applied,
-        (SELECT COUNT(*) FROM position p JOIN person pe ON pe.id = p.person_id WHERE p.company_id = c.id AND p.card_kind IN ('cbs','speaker') AND pe.opted_out = 0) AS ties
+        (SELECT COUNT(*) FROM position p JOIN person pe ON pe.id = p.person_id WHERE p.company_id = c.id AND p.card_kind IN ('cbs','speaker') AND pe.opted_out = 0) AS ties,
+        (SELECT COUNT(*) FROM position p JOIN person pe ON pe.id = p.person_id WHERE p.company_id = c.id AND p.card_kind = 'cbs' AND pe.opted_out = 0) AS cbs,
+        (SELECT COUNT(*) FROM position p JOIN person pe ON pe.id = p.person_id WHERE p.company_id = c.id AND p.card_kind = 'speaker' AND pe.opted_out = 0) AS speakers
        FROM company c WHERE c.total_raised_musd IS NULL OR c.total_raised_musd >= ?`
     ).bind(week, month, minRaised),
     env.DB.prepare("SELECT COUNT(DISTINCT p.company_id) AS n FROM position p JOIN person pe ON pe.id = p.person_id WHERE p.card_kind IN ('cbs','speaker') AND pe.opted_out = 0"),
@@ -499,7 +494,6 @@ on("GET", "/api/cmc", async ({ env }) => {
     studentsSetUp: (students.results[0] as { n: number }).n,
     noOutreach90: rows.filter((r) => !r.last_outreach || String(r.last_outreach) < ninety).length,
     demoStudents: demo,
-    real,
     rows,
   });
 });

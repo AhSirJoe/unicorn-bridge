@@ -9,7 +9,7 @@
  */
 import type { Company, Person, Position, Profile, Role, User } from "../data/types";
 import { clubShort, employerKey, fnName } from "../data/helpers";
-import { isUpcoming, monthsSinceRound, money, roundDateLabel, type Tie } from "./compute";
+import { fmtDate, isUpcoming, monthsSinceRound, money, roundDateLabel, type Tie } from "./compute";
 
 const FN_PHRASE: Record<string, string> = {
   product: "product",
@@ -25,6 +25,26 @@ const phrase = (id: string) => FN_PHRASE[id] ?? fnName(id).toLowerCase();
 const joinList = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
 const lowerFirst = (s: string) => (/^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s);
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** "Legora's", "ElevenLabs'". */
+export const possessive = (name: string) => (/s$/i.test(name) ? `${name}'` : `${name}'s`);
+/** "AI applications" stays "AI applications"; "Health tech" becomes "health tech". Acronyms keep their case. */
+const fieldOf = (sector: string) =>
+  sector
+    .split("/")[0]
+    .trim()
+    .split(/\s+/)
+    .map((w) => (/^[A-Z0-9&]{2,}$/.test(w) || /[A-Z].*[A-Z]/.test(w) ? w : w.toLowerCase()))
+    .join(" ");
+/** A posted title as it reads in a sentence: "GTM Enablement Program Manager | Housing" -> "GTM Enablement Program Manager, Housing";
+ *  a location suffix ("Engagement Manager - New York City") is dropped, since every role here is in New York or remote. */
+export const roleProse = (title: string) =>
+  title
+    .trim()
+    .replace(/\s+/g, " ")
+    .replace(/\s*[-–—|,(]\s*(New York( City)?|NYC|NY|New York, NY|Remote[^)]*|US|USA|United States)\)?$/i, "")
+    .replace(/\s*\|\s*/g, ", ");
+/** "as an Engagement Manager", but "as Head of GTM" and "as Chief of Staff". */
+const asTitle = (t: string) => (/^(head|chief|vp|vice president|president|director of|general manager|gm)\b/i.test(t) ? `as ${t}` : `as ${/^[AEIOU]/i.test(t) ? "an" : "a"} ${t}`);
 
 function studentLine(profile: Profile) {
   const now = new Date();
@@ -55,15 +75,30 @@ export interface DraftInput {
 
 export const DRAFT_VARIANTS = ["Coffee chat", "Ask about a role", "Offer a scoped project"] as const;
 
+/**
+ * Which role and function the message is about. "Ask about a role" uses the posting the student picked.
+ * Otherwise, when the shared ground is the person's function, the message talks about that function,
+ * and names a live role in it if there is one; else the first live role in one of the student's functions.
+ */
+function pickRole(d: DraftInput): { targetRole: Role | undefined; fnId: string } {
+  const { profile, person, tie, roles, variant } = d;
+  const ok = (r: Role) => !(profile.needsVisa && r.visaStated === "No");
+  const picked = variant === 1 && d.roleId ? roles.find((r) => r.id === d.roleId) : undefined;
+  if (picked) return { targetRole: picked, fnId: picked.functionId ?? profile.targetFunctions[0] ?? "strategy-ops" };
+  const personFn = tie.sameFunction && variant !== 1 ? person.functionId : null;
+  if (personFn) return { targetRole: roles.find((r) => r.functionId === personFn && ok(r)), fnId: personFn };
+  const targetRole = roles.find((r) => r.functionId && profile.targetFunctions.includes(r.functionId) && ok(r));
+  return { targetRole, fnId: targetRole?.functionId ?? profile.targetFunctions[0] ?? "strategy-ops" };
+}
+
 export function draftMessage(d: DraftInput): string {
   const { user, profile, person, position, company, tie, roles } = d;
   const first = person.name.split(" ")[0];
   const me = user.firstName || "[your name]";
   const full = [user.firstName, user.lastName].filter(Boolean).join(" ") || "[your name]";
-  const targetRole = (d.roleId ? roles.find((r) => r.id === d.roleId) : undefined) ?? roles.find((r) => r.functionId && profile.targetFunctions.includes(r.functionId) && !(profile.needsVisa && r.visaStated === "No"));
-  const fnId = targetRole?.functionId ?? (person.functionId && profile.targetFunctions.includes(person.functionId) ? person.functionId : profile.targetFunctions[0]) ?? "strategy-ops";
+  const { targetRole, fnId } = pickRole(d);
   const fn = phrase(fnId);
-  const field = lowerFirst(company.sector.split("/")[0].trim());
+  const field = fieldOf(company.sector);
 
   // 1. Why I'm writing to you, from the strongest tie, stated exactly as strongly as we know it.
   const hooks: string[] = [];
@@ -76,11 +111,12 @@ export function draftMessage(d: DraftInput): string {
     );
   const shared = tie.sharedEmployers[0];
   if (shared) hooks.push(position.kind === "cbs" && !club ? `We both worked at ${shared}, and we share CBS as well.` : `We both worked at ${shared}.`);
-  else if (position.kind === "cbs" && !club) hooks.push(tie.sameFunction ? `I'm reaching out as a fellow CBS student interested in ${fn} work like yours.` : "I'm reaching out as a fellow member of the CBS community.");
+  else if (position.kind === "cbs" && !club) hooks.push(tie.sameFunction && person.functionId ? `I'm reaching out because we share CBS, and I'm interested in ${phrase(person.functionId)} work like yours.` : "I'm reaching out as a fellow member of the CBS community.");
   if (position.kind === "peer") hooks.push(`We're both at CBS, and I saw you've been working with ${company.name}.`);
   if (!hooks.length && tie.events.length) {
     const ev = tie.events[0];
-    const where = `${ev.eventName.length < 60 ? ev.eventName : "a CBS event"}${ev.eventDate ? ` (${roundDateLabel(ev.eventDate.slice(0, 7))})` : ""}`;
+    const when = ev.eventDate ? (ev.eventDate.length >= 10 ? fmtDate(ev.eventDate, { month: "short", day: "numeric" }) : roundDateLabel(ev.eventDate.slice(0, 7))) : "";
+    const where = ev.eventName.length < 60 ? `${ev.eventName}${when ? ` (${when})` : ""}` : `CBS${when ? ` on ${when}` : ""}`;
     hooks.push(isUpcoming(ev.eventDate) ? `I saw you're speaking at ${where}, and I'm looking forward to it.` : `I saw that you spoke at ${where}.`);
   }
 
@@ -88,7 +124,7 @@ export function draftMessage(d: DraftInput): string {
   const months = monthsSinceRound(company);
   const companyFact =
     months !== null && months <= 6 && company.lastRoundSize && company.stage
-      ? `Congratulations on ${company.name}'s ${money(company.lastRoundSize)} ${company.stage}${company.lastRoundDate ? ` in ${roundDateLabel(company.lastRoundDate)}` : ""}.`
+      ? `Congratulations on ${possessive(company.name)} ${money(company.lastRoundSize)} ${company.stage}${company.lastRoundDate ? ` in ${roundDateLabel(company.lastRoundDate)}` : ""}.`
       : roles.length >= 5
         ? `I've noticed ${company.name} is hiring across the business in New York.`
         : "";
@@ -102,7 +138,7 @@ export function draftMessage(d: DraftInput): string {
     let s = (raw.match(/^.+?[.!?](\s|$)/)?.[0] ?? raw).trim();
     if (s.length > 220) s = s.slice(0, 217).replace(/\s+\S*$/, "") + "…";
     if (!/[.!?…]$/.test(s)) s += ".";
-    if (!mentionsShared(s)) bg = `A bit about me: ${s}`;
+    if (!mentionsShared(s)) bg = `A bit about me: ${lowerFirst(s)}`;
   } else {
     const others = profile.pastEmployers.filter((e) => !sharedKeys.has(employerKey(e)));
     if (others.length) bg = `${shared ? "I also worked" : "Before CBS, I worked"} at ${joinList(others)}.`;
@@ -118,7 +154,7 @@ export function draftMessage(d: DraftInput): string {
     return out(
       `Hi ${first},`,
       intro,
-      para(`I'm interested in the ${targetRole.titleAsPosted.trim()} role on ${company.name}'s careers page.`, bg),
+      para(`I'm interested in the ${roleProse(targetRole.titleAsPosted)} role on ${possessive(company.name)} careers page.`, bg),
       `One quick question, if you have a second: ${mine ? `would a ${mine} background be a fit for this team` : "what does the team look for most in this hire"}? A one-line reply would help a lot.`,
       `Thank you,\n${full}`
     );
@@ -132,7 +168,7 @@ export function draftMessage(d: DraftInput): string {
       `Best,\n${full}`
     );
   }
-  const interest = targetRole ? `I noticed the ${targetRole.titleAsPosted.trim()} role, and I'm exploring ${fn} roles in ${field}.` : `I'm exploring ${fn} roles in ${field}.`;
+  const interest = targetRole ? `I noticed the ${roleProse(targetRole.titleAsPosted)} role, and I'm exploring ${fn} roles in ${field}.` : `I'm exploring ${fn} roles in ${field}.`;
   return out(
     `Hi ${first},`,
     intro,
@@ -163,7 +199,7 @@ function relevance(d: DraftInput, withRole = true): string {
   const { tie, position, company, title } = d;
   const t = (title || "").split(/,| - | – | \| | \(/)[0].trim();
   // Only name a real job title ("as a Chief of Staff"); a bare function or headline ("Product", "Doing cool things") reads oddly.
-  const asRole = withRole && t && t.length <= 42 && ROLE_WORD.test(t) && !/^team member$/i.test(t) ? ` as ${/^[AEIOU]/i.test(t) ? "an" : "a"} ${t}` : "";
+  const asRole = withRole && t && t.length <= 42 && ROLE_WORD.test(t) && !/^team member$/i.test(t) ? ` ${asTitle(t)}` : "";
   const emp = tie.sharedEmployers[0];
   const club = tie.sharedClubs[0]?.club;
   if (emp && position.kind === "cbs") return `We share CBS and ${emp} roots, and your move to ${company.name}${asRole} is exactly the path I hope to take.`;
@@ -181,7 +217,7 @@ function relevance(d: DraftInput, withRole = true): string {
 
 /** A connection note that fits LinkedIn's 300-character limit: who I am, why you (the connection), one small ask. */
 export function draftLinkedInNote(d: DraftInput): string {
-  const { profile, person, company, tie, roles } = d;
+  const { profile, person, company, tie } = d;
   const first = person.name.split(" ")[0];
   const yr = profile.classYear ? ` '${profile.classYear.slice(-2)}` : "";
   const bg = shortBackground(profile, tie);
@@ -190,31 +226,29 @@ export function draftLinkedInNote(d: DraftInput): string {
   // "I'm a CBS '27 MBA exploring ..." reads better without a comma unless a background clause precedes it.
   const sep = meLong === `I'm a CBS${yr} ${prog}` ? "" : ",";
   const me = `I'm a CBS${yr} ${prog}`;
-  const sector = company.sector.split("/")[0].trim();
-  const field = sector === sector.toUpperCase() ? sector : sector.toLowerCase();
-  const targetRole = (d.roleId ? roles.find((r) => r.id === d.roleId) : undefined) ?? roles.find((r) => r.functionId && profile.targetFunctions.includes(r.functionId) && !(profile.needsVisa && r.visaStated === "No"));
-  const fnId = targetRole?.functionId ?? profile.targetFunctions[0] ?? "strategy-ops";
+  const field = fieldOf(company.sector);
+  const { targetRole, fnId } = pickRole(d);
   const fn = phrase(fnId);
   // Name the exact posting when it fits; fall back to the short title ("Engagement Manager") only if needed.
-  const roleFull = targetRole?.titleAsPosted.trim().replace(/\s+/g, " ");
-  const role = targetRole?.titleAsPosted.split(/ [-–—|(] /)[0].trim();
+  const roleFull = targetRole ? roleProse(targetRole.titleAsPosted) : undefined;
+  const role = targetRole?.titleAsPosted.split(/ [-–—|(,] /)[0].trim();
   const why = relevance(d, d.variant !== 1);
   const q = bg ? `would a ${bg} background fit the team` : "what does the team value most in this role";
   const options: string[] =
     d.variant === 1 && role
       ? [
-          `Hi ${first}! ${meLong}${sep} applying for the ${roleFull} role at ${company.name}. ${why} Quick question: ${q}? Even a one-line reply would mean a lot. Thanks!`,
-          `Hi ${first}! ${me} applying for the ${roleFull} role. ${why} Quick question: ${q}? A one-line reply would mean a lot. Thanks!`,
-          `Hi ${first}! ${me} applying for the ${roleFull} role. ${why} Quick q: ${q}? Thanks!`,
-          `Hi ${first}! ${meLong}${sep} applying for the ${role} role at ${company.name}. ${why} Quick question: ${q}? Even a one-line reply would mean a lot. Thanks!`,
-          `Hi ${first}! ${me} applying for the ${role} role. ${why} Quick question: ${q}? A one-line reply would mean a lot. Thanks!`,
-          `Hi ${first}! ${me} applying for the ${role} role. ${why} Quick q: ${q}? Thanks!`,
-          `Hi ${first}! ${me} applying for the ${role} role at ${company.name}. Quick q: ${q}? Thanks!`,
+          `Hi ${first}! ${meLong}${sep} interested in the ${roleFull} role at ${company.name}. ${why} Quick question: ${q}? Even a one-line reply would mean a lot. Thanks!`,
+          `Hi ${first}! ${me} interested in the ${roleFull} role. ${why} Quick question: ${q}? A one-line reply would mean a lot. Thanks!`,
+          `Hi ${first}! ${me} interested in the ${roleFull} role. ${why} Quick q: ${q}? Thanks!`,
+          `Hi ${first}! ${meLong}${sep} interested in the ${role} role at ${company.name}. ${why} Quick question: ${q}? Even a one-line reply would mean a lot. Thanks!`,
+          `Hi ${first}! ${me} interested in the ${role} role. ${why} Quick question: ${q}? A one-line reply would mean a lot. Thanks!`,
+          `Hi ${first}! ${me} interested in the ${role} role. ${why} Quick q: ${q}? Thanks!`,
+          `Hi ${first}! ${me} interested in the ${role} role at ${company.name}. Quick q: ${q}? Thanks!`,
         ]
       : d.variant === 2
         ? [
-            `Hi ${first}! ${meLong}${sep} exploring ${fn}. ${why} If ${company.name} has a scoped ${fn} project this spring, I'd gladly take it on part-time. Open to a quick chat? Thanks!`,
-            `Hi ${first}! ${me} exploring ${fn}. ${why} If ${company.name} has a scoped project this spring, I'd take it on part-time. Open to a quick chat?`,
+            `Hi ${first}! ${meLong}${sep} exploring ${fn} work. ${why} If ${company.name} has a scoped ${fn} project this spring, I'd gladly take it on part-time. Open to a quick chat? Thanks!`,
+            `Hi ${first}! ${me} exploring ${fn} work. ${why} If ${company.name} has a scoped project this spring, I'd take it on part-time. Open to a quick chat?`,
             `Hi ${first}! ${me}. If ${company.name} has a scoped ${fn} project this spring, I'd take it on part-time. Open to a quick chat?`,
           ]
         : [

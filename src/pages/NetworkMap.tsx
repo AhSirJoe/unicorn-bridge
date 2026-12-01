@@ -28,6 +28,9 @@ export default function NetworkMap() {
     [db, profile, scope, minStrength, savedIds]
   );
   const groups = allGroups.slice(0, 16);
+  // The same count Companies shows for "Has CBS people" + "Open roles now" in your functions (any tie strength).
+  const hiringAll = useMemo(() => (scope === "hiring" ? mapGroups(db, profile, { minStrength: 1, hiringOnly: true }).length : 0), [db, profile, scope]);
+  const companiesLink = `/companies?people=1&hiring=1&sec=any&visa=any${profile?.jobTypes.length ? `&type=${profile.jobTypes.join(",")}` : ""}`;
 
   const openPerson = (id: string) => {
     const next = new URLSearchParams(params);
@@ -38,7 +41,7 @@ export default function NetworkMap() {
   const all = groups.flatMap((g) => g.allCards.map((p) => ({ ...p, company: g.c })));
   const peers = groups.reduce((n, g) => n + g.peers.length, 0);
   const counts = { Strong: all.filter((p) => p.tie.label === "Strong").length, Warm: all.filter((p) => p.tie.label === "Warm").length, Light: all.filter((p) => p.tie.label === "Light").length };
-  const top = [...all].sort((a, b) => b.tie.strength - a.tie.strength || Number(a.busy) - Number(b.busy)).slice(0, 5);
+  const top = [...all].sort((a, b) => b.tie.strength - a.tie.strength || b.tie.sharedGround - a.tie.sharedGround || b.tie.cbsLink - a.tie.cbsLink || Number(a.busy) - Number(b.busy)).slice(0, 5);
   const selected = groups.find((g) => g.c.id === sel);
 
   return (
@@ -46,7 +49,7 @@ export default function NetworkMap() {
       <div className="page-head">
         <div>
           <h1>Your network map</h1>
-          <p>You're in the center. The closer a person sits, the stronger your tie. Companies sit on the outer ring; the bigger the bubble, the more CBS people work there.</p>
+          <p>You're in the center. The closer a person sits, the stronger your tie. Companies sit on the outer ring; the bigger the bubble, the more CBS people and speakers are there.</p>
         </div>
       </div>
 
@@ -73,9 +76,16 @@ export default function NetworkMap() {
       </div>
 
       <p className="small muted scope-note">
-        {scope === "hiring"
-          ? `${plural(allGroups.length, "company is", "companies are")} hiring for ${fns.join(", ") || "your target functions"} where you have a CBS tie. ${allGroups.length > groups.length ? `The map shows the ${groups.length} with your strongest ties; see every one on Companies.` : ""} Change functions in your set-up.`
-          : `Only the companies you've saved with ♥${allGroups.length > groups.length ? ` (the ${groups.length} with your strongest ties are on the map)` : ""}. Add or remove them on Companies or any company page.`}
+        {scope === "hiring" ? (
+          <>
+            {plural(hiringAll, "company is", "companies are")} hiring in {fns.join(", ") || "your target functions"} where you have a CBS path
+            {minStrength > 1 ? ` (${allGroups.length} with a ${minStrength === 3 ? "strong" : "warm or strong"} tie)` : ""}.{" "}
+            {allGroups.length > groups.length ? `The map shows the ${groups.length} with your strongest ties. ` : ""}
+            <Link to={companiesLink}>See all {hiringAll} on Companies</Link>. Change functions in your set-up.
+          </>
+        ) : (
+          `Only the companies you've saved with ♥${allGroups.length > groups.length ? ` (the ${groups.length} with your strongest ties are on the map)` : ""}. Add or remove them on Companies or any company page.`
+        )}
       </p>
 
       <div className="netgrid">
@@ -157,7 +167,7 @@ export default function NetworkMap() {
                 <span className="pill strong">{counts.Strong} strong</span>
                 <span className="pill warm">{counts.Warm} warm</span>
                 {minStrength === 1 && <span className="pill light">{counts.Light} light</span>}
-                {peers > 0 && <span className="pill peer">{peers} classmates</span>}
+                {peers > 0 && <span className="pill peer">{plural(peers, "classmate", "classmates")}</span>}
               </div>
               {top.length > 0 && (
                 <div>
@@ -169,7 +179,9 @@ export default function NetworkMap() {
             </>
           )}
           <div style={{ borderTop: "1px solid var(--line)", paddingTop: 12, display: "flex", flexDirection: "column", gap: 10 }}>
-            <p className="small muted">{TIE_RULE.summary}</p>
+            <p className="small muted">
+              {TIE_RULE.summary} <Link to="/how#ties-strong-warm-and-light">Exactly how ties are counted</Link>
+            </p>
             <TieLegend />
           </div>
         </aside>
@@ -184,7 +196,9 @@ export function PathList({ items, onOpen, showCompany }: { items: (PersonCardDat
       {[...items]
         .sort((a, b) => LABEL_ORDER[b.tie.label] - LABEL_ORDER[a.tie.label])
         .map((p) => {
-          const reason = p.tie.reasons[0];
+          // Strong means 2+ things in common, so show them both; otherwise the main reason.
+          const shared = p.tie.reasons.filter((r) => r.kind === "club" || r.kind === "employer" || r.kind === "function");
+          const reason = shared.length >= 2 ? { text: shared.slice(0, 2).map((r) => r.text).join(" · ") } : p.tie.reasons[0];
           return (
             <button key={p.person.id} className="card" style={{ textAlign: "left", padding: "10px 12px", display: "flex", flexDirection: "column", gap: 4 }} onClick={() => onOpen(p.person.id)}>
               <span style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center" }}>

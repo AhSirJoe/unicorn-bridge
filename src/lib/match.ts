@@ -11,6 +11,7 @@ import {
   jobTypes,
   liveRoles,
   newRoles30d,
+  cbsCountLabel,
   displayTitle,
   peersAt,
   peopleAt,
@@ -116,7 +117,7 @@ export function mapGroups(db: Db, profile: Profile | null, opts: { minStrength: 
         ...peersAt(r.c, db.peers).map((p) => ({ key: p.userId, name: p.name, title: `Worked at ${r.c.name}` })),
       ];
       const cards = r.cards.filter((p) => p.tie.strength >= opts.minStrength);
-      return { c: r.c, cards, allCards: cards, peers: peerNodes, roles: r.targetRoles.length, cbs: r.ties };
+      return { c: r.c, cards, allCards: cards, peers: peerNodes, roles: r.targetRoles.length, cbs: r.ties, cbsLabel: cbsCountLabel(r.c.id, db) };
     })
     .filter((g) => g.cards.length || g.peers.length)
     .sort((a, b) => (b.cards[0]?.tie.strength ?? 2) - (a.cards[0]?.tie.strength ?? 2) || b.cards.length + b.peers.length - (a.cards.length + a.peers.length) || a.c.name.localeCompare(b.c.name))

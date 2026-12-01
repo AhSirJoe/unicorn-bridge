@@ -800,3 +800,23 @@ svg.net { display: block; width: 100%; height: auto; --m-strong: #ff7a45; --m-wa
   .psr .ps-due-none { display: none; }
   .psr .ps-log { justify-content: flex-start; }
 }
+
+/* How Bridge counts: the metrics definitions page */
+.howcount { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 32px; align-items: start; }
+.howcount-toc { position: sticky; top: 76px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+.howcount-toc a { color: var(--ink-2); text-decoration: none; padding: 4px 8px; border-radius: 6px; }
+.howcount-toc a:hover { background: var(--sunk); color: var(--ink); }
+.howcount-body { max-width: 760px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 28px 32px; }
+.howcount-body h1 { font-size: 30px; margin-bottom: 8px; }
+.howcount-body h2 { font-size: 21px; margin: 30px 0 6px; padding-top: 14px; border-top: 1px solid var(--line); scroll-margin-top: 80px; }
+.howcount-body h3 { font-size: 16px; margin: 18px 0 4px; scroll-margin-top: 80px; }
+.howcount-body p, .howcount-body li { font-size: 15px; line-height: 1.6; color: var(--ink-2); }
+.howcount-body p { margin: 6px 0; }
+.howcount-body ul, .howcount-body ol { margin: 6px 0; padding-left: 22px; display: flex; flex-direction: column; gap: 4px; }
+.howcount-body b { color: var(--ink); }
+@media (max-width: 760px) {
+  .howcount { grid-template-columns: 1fr; gap: 14px; }
+  .howcount-toc { position: static; flex-direction: row; flex-wrap: wrap; gap: 4px; }
+  .howcount-toc a { background: var(--sunk); font-size: 13px; }
+  .howcount-body { padding: 20px 18px; }
+}

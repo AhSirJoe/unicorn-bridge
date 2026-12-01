@@ -49,6 +49,12 @@ export function cleanTitle(raw: string | null | undefined, company: string | nul
   const key = keys.find((k) => n.startsWith(k));
   const remainder = key ? n.slice(key.length) : n;
   if (!remainder || ["team", "teammember", "employee", "staff"].includes(remainder)) return "";
-  if (t.length > MAX) t = t.slice(0, t.lastIndexOf(" ", MAX - 1)).replace(/[\s,;:&–—-]+$/, "") + "…";
+  // Long titles: keep the part before a dash ("Managing Director - Head Client Solutions…" -> "Managing Director"),
+  // else before the last comma that fits, else cut at a word.
+  if (t.length > MAX) {
+    const dash = t.search(/\s[-–—]\s/);
+    const comma = t.lastIndexOf(",", MAX);
+    t = dash > 0 ? t.slice(0, dash) : comma > 12 ? t.slice(0, comma) : t.slice(0, t.lastIndexOf(" ", MAX - 1)).replace(/[\s,;:&–—-]+$/, "") + "…";
+  }
   return t;
 }

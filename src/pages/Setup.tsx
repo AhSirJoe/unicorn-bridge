@@ -96,7 +96,7 @@ export default function Setup() {
     const strongCos = new Set(strong.map((p) => p.position.companyId)).size;
     const payoff = strong.length
       ? `You have ${strong.length} strong ${strong.length === 1 ? "tie" : "ties"} across ${strongCos} ${strongCos === 1 ? "company" : "companies"}.`
-      : `You have CBS people at ${new Set(cards.map((p) => p.position.companyId)).size} companies.`;
+      : `You have CBS ties at ${new Set(cards.map((p) => p.position.companyId)).size} companies.`;
     toast(editing ? `Set-up saved. ${payoff}` : payoff);
     if (editing) nav(-1);
     else nav("/map");

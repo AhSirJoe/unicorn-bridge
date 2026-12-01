@@ -3,10 +3,11 @@
  *  - Role status: Live until a role misses a scheduled refresh (the CMC's interval plus 3 days, at least 14 days), then Unverified.
  *    Closed roles never reach the app.
  *  - Momentum: months since the last round, step-up vs the prior round, valuation change. Facts only.
- *  - Tie strength (orders people cards for one student, never shown to anyone else):
- *      CBS link: CBS-affiliated 2, CBS speaker 1
- *      Shared ground (max 2): shared past employer 2, spoke at a club you're in 1, works in a function you target 1
- *      Strong 3–4, Warm 2, Light 1. Equal scores: shared club, then employer, then function, then CBS, then speaker.
+ *  - Tie strength (orders people cards for one student, never shown to anyone else). Full definitions: docs/METRICS.md.
+ *      Things in common (0–3): a shared past employer, a talk at a club you're in, works in a function you target.
+ *      Strong: 2 or more things in common. Warm: a CBS person with 0–1 in common, or a CBS speaker with 1.
+ *      Light: a CBS speaker with nothing in common yet. Within a level: more in common first, then CBS people
+ *      before speakers, then shared club, employer, function; contacts not tagged busy first.
  *  - Who appears was decided by the data (show_on_card), not here.
  */
 import type { Affiliation, Company, Peer, Person, Position, Profile, Role, VisaStated } from "../data/types";
@@ -143,8 +144,11 @@ export interface TieReason {
   text: string;
 }
 export interface Tie {
+  /** 2 = CBS person (alum, student or staff on LinkedIn's CBS filter), 1 = CBS event speaker, 0 = neither. */
   cbsLink: 0 | 1 | 2;
-  sharedGround: 0 | 1 | 2;
+  /** How many things you have in common: shared employer, a talk at your club, your target function (0–3). */
+  sharedGround: 0 | 1 | 2 | 3;
+  /** The level as a number: 3 Strong, 2 Warm, 1 Light, 0 none (not shown). */
   strength: number;
   label: "Strong" | "Warm" | "Light" | "None";
   reasons: TieReason[];
@@ -175,9 +179,10 @@ export function tieFor(person: Person, position: Position, profile: Profile | nu
   const sharedEmployers = person.pastEmployers.filter((e) => mine.has(employerKey(e))).map(employerDisplay);
   const sharedClubs = events.filter((a) => a.club && profile?.clubs.includes(a.club));
   const sameFunction = !!(profile && person.functionId && profile.targetFunctions.includes(person.functionId));
-  const sharedGround = Math.min(2, (sharedEmployers.length ? 2 : 0) + (sharedClubs.length ? 1 : 0) + (sameFunction ? 1 : 0)) as 0 | 1 | 2;
-  const strength = cbsLink + sharedGround;
-  const label = strength >= 3 ? "Strong" : strength === 2 ? "Warm" : strength === 1 ? "Light" : "None";
+  const sharedGround = ((sharedEmployers.length ? 1 : 0) + (sharedClubs.length ? 1 : 0) + (sameFunction ? 1 : 0)) as 0 | 1 | 2 | 3;
+  // Strong takes two things in common; one alone (a function, an employer or a club talk) is Warm.
+  const strength = !cbsLink ? 0 : sharedGround >= 2 ? 3 : cbsLink === 2 || sharedGround === 1 ? 2 : 1;
+  const label = strength === 3 ? "Strong" : strength === 2 ? "Warm" : strength === 1 ? "Light" : "None";
 
   const reasons: TieReason[] = [];
   for (const a of sharedClubs) reasons.push({ kind: "club", text: `${isUpcoming(a.eventDate) ? "Speaking at" : "Spoke at"} the ${clubShort(a.club!)}, which you're in${a.eventDate ? ` (${monthYear(a.eventDate)})` : ""}` });
@@ -198,11 +203,11 @@ export function tieFor(person: Person, position: Position, profile: Profile | nu
 }
 
 export const TIE_RULE = {
-  summary: "Ties are stronger when the person is CBS (not just a CBS speaker) and when you share something: a past employer, a club they spoke at, or the function you're targeting.",
+  summary: "Everyone here has a CBS link. A tie gets stronger with each thing you have in common: a past employer, a talk at a club you're in, or the function you're targeting.",
   levels: [
-    { label: "Strong", example: "CBS, and you share an employer, a club or your target function" },
-    { label: "Warm", example: "CBS, or a speaker at a club you're in" },
-    { label: "Light", example: "spoke at CBS, nothing else in common yet" },
+    { label: "Strong", example: "2 or more things in common" },
+    { label: "Warm", example: "a CBS person with 0–1 in common, or a CBS speaker with 1" },
+    { label: "Light", example: "spoke at CBS, nothing in common yet" },
   ],
   order: "People are ordered by how strong the tie is for you.",
   sources: "CBS affiliation comes from LinkedIn's CBS school filter; class years are shown where we checked them. Speaker ties come from CBS event listings. Anyone listed can ask to be removed.",
@@ -223,6 +228,8 @@ export function peopleCards(companyId: string, profile: Profile | null, db: Db):
     .sort(
       (a, b) =>
         b.tie.strength - a.tie.strength ||
+        b.tie.sharedGround - a.tie.sharedGround ||
+        b.tie.cbsLink - a.tie.cbsLink ||
         KIND_ORDER.indexOf(a.tie.primary ?? "speaker") - KIND_ORDER.indexOf(b.tie.primary ?? "speaker") ||
         Number(a.busy) - Number(b.busy) ||
         Number(isAwayFromNyc(a.person)) - Number(isAwayFromNyc(b.person)) ||

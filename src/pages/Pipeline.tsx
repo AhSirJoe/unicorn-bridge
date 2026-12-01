@@ -2,7 +2,7 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useBridge, useToast } from "../lib/store";
 import { CONTACT_STAGES, ROLE_STATUSES, type Company, type ContactStage, type Interaction, type RoleStatus } from "../data/types";
-import { displayTitle, fmtDate, liveRoles, peopleAt, relDays, tieFor, todayISO } from "../lib/compute";
+import { cbsCountLabel, displayTitle, fmtDate, liveRoles, peopleAt, relDays, tieFor, todayISO } from "../lib/compute";
 import { fnShort } from "../data/helpers";
 import { Avatar, CompanyLogo } from "../components/ui";
 import { tieClass } from "../lib/compute";
@@ -131,7 +131,8 @@ export default function Pipeline() {
   const reached = rows.reduce((n, r) => n + r.people.length, 0);
   const responded = rows.reduce((n, r) => n + r.counts["Has responded"] + r.counts["Chat scheduled"], 0);
   const chats = rows.reduce((n, r) => n + r.counts["Chat scheduled"], 0);
-  const overdue = rows.filter((r) => r.nextDue && r.nextDue <= today).length;
+  // People (not companies) whose follow-up date is today or earlier, so the pill counts follow-ups.
+  const overdue = rows.reduce((n, r) => n + r.people.filter((p) => p.dueOn?.followUpDue && p.dueOn.followUpDue <= today).length, 0);
 
   return (
     <>
@@ -269,7 +270,7 @@ export default function Pipeline() {
                           {r.c.name}
                         </Link>
                         <span className="small muted">
-                          {[r.c.stage, cbsHere ? `${cbsHere} CBS ${cbsHere === 1 ? "person" : "people"}` : ""].filter(Boolean).join(" · ") || "Stage not reported"}
+                          {[r.c.stage, cbsHere ? cbsCountLabel(r.c.id, db) : ""].filter(Boolean).join(" · ") || "Stage not reported"}
                         </span>
                       </span>
                     </span>

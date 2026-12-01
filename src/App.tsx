@@ -14,6 +14,7 @@ import NetworkMap from "./pages/NetworkMap";
 import Pipeline from "./pages/Pipeline";
 import TeamOps from "./pages/TeamOps";
 import CmcTotals from "./pages/CmcTotals";
+import HowWeCount from "./pages/HowWeCount";
 import RemoveMe from "./pages/RemoveMe";
 
 export default function App() {
@@ -37,6 +38,7 @@ export default function App() {
           <Route path="/pipeline" element={<Pipeline />} />
           <Route path="/team" element={<TeamOps />} />
           <Route path="/cmc" element={<CmcTotals />} />
+          <Route path="/how" element={<HowWeCount />} />
           <Route path="*" element={<Navigate to="/map" replace />} />
         </Route>
       </Route>
@@ -136,6 +138,7 @@ function Shell() {
           <span>Unicorn Bridge · CBS Prompt to Product, Team 12</span>
           <span>Public professional information only. Every fact shows its source and date.</span>
           <span style={{ flex: 1 }} />
+          <Link to="/how">How Bridge counts</Link>
           <a href={REMOVE_URL}>Listed here? Ask to be removed</a>
           {isTeam && <Link to="/team">Product team view</Link>}
         </div>

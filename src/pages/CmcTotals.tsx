@@ -4,7 +4,7 @@ import { api, useBridge, useToast } from "../lib/store";
 import DataUpload from "../components/DataUpload";
 import { CompanyLogo, Dialog } from "../components/ui";
 import { Icon } from "../components/icons";
-import { cbsLabel, displayTitle, peopleAt, relDays } from "../lib/compute";
+import { cbsLabel, displayTitle, fmtDate, isUpcoming, peopleAt, relDays } from "../lib/compute";
 
 interface CmcRow {
   id: string;
@@ -17,6 +17,8 @@ interface CmcRow {
   replies30: number;
   last_outreach: string | null;
   ties: number;
+  cbs: number;
+  speakers: number;
   applied: number;
 }
 interface CmcData {
@@ -27,7 +29,6 @@ interface CmcData {
   studentsSetUp: number;
   noOutreach90: number;
   demoStudents: number;
-  real: { students: number; messages7: number; interest: number; weeklyActive: number };
   minRaisedMusd: number;
   totalCompanies: number;
   refreshEveryDays: number;
@@ -91,13 +92,6 @@ export default function CmcTotals() {
           </p>
         </div>
       </div>
-      {d.demoStudents > 0 && (
-        <div className="callout warn demo-note" role="note" style={{ marginBottom: 16 }}>
-          <b>Includes simulated activity.</b> {d.demoStudents} demo students were loaded for the presentation, so this view shows what the CMC would see in use. Real students so far:{" "}
-          {d.real.students} set up, {d.real.weeklyActive} active this week, {d.real.messages7} {d.real.messages7 === 1 ? "message" : "messages"} sent in 7 days, {d.real.interest} interest-list{" "}
-          {d.real.interest === 1 ? "sign-up" : "sign-ups"}. Students never see simulated activity, and the product team clears it in one click.
-        </div>
-      )}
       <div className="tiles">
         <div className="tile">
           <div className="n">
@@ -115,7 +109,9 @@ export default function CmcTotals() {
         </div>
         <div className={`tile${d.busyContacts ? " alert" : ""}`}>
           <div className="n">{d.busyContacts}</div>
-          <div className="l">contacts past the weekly limit (tagged "busy")</div>
+          <div className="l">
+            {d.busyContacts === 1 ? "contact" : "contacts"} sent {d.threshold}+ messages in the last 7 days
+          </div>
         </div>
       </div>
 
@@ -157,8 +153,11 @@ export default function CmcTotals() {
                     <dd>NYC roles</dd>
                   </div>
                   <div>
-                    <dt>{r.ties}</dt>
-                    <dd>CBS people</dd>
+                    <dt>
+                      {r.cbs}
+                      {r.speakers ? <small title={`Plus ${r.speakers} CBS ${r.speakers === 1 ? "speaker" : "speakers"}`}> +{r.speakers}</small> : null}
+                    </dt>
+                    <dd>CBS people{r.speakers ? " (+ speakers)" : ""}</dd>
                   </div>
                 </dl>
                 <div className="ask-foot">
@@ -206,7 +205,7 @@ export default function CmcTotals() {
               {quiet.slice(0, 12).map((r) => (
                 <li key={r.id}>
                   <Link to={`/companies/${r.id}`}>{r.name}</Link>{" "}
-                  <span className="small muted">· {r.ties ? `${r.ties} CBS ${r.ties === 1 ? "person" : "people"}, none contacted` : "no CBS people on record"}</span>
+                  <span className="small muted">· {r.ties ? `${[r.cbs ? `${r.cbs} CBS ${r.cbs === 1 ? "person" : "people"}` : "", r.speakers ? `${r.speakers} ${r.speakers === 1 ? "speaker" : "speakers"}` : ""].filter(Boolean).join(" · ")}, none contacted` : "no CBS people on record"}</span>
                 </li>
               ))}
               {quiet.length > 12 && <li className="small muted">and {quiet.length - 12} more (sort the table below)</li>}
@@ -242,8 +241,8 @@ export default function CmcTotals() {
           <h2 style={{ fontSize: 18 }}>Keeping the data current</h2>
           <DataSettings d={d} isTeam={isTeam} onSaved={load} onAdd={() => setAdding(true)} />
           <p className="small muted">
-            People data is the MVP seed, collected from public LinkedIn profiles; the CMC replaces it with the official alumni and club lists using the uploads below. {d.real.students}{" "}
-            {d.real.students === 1 ? "student has" : "students have"} set up Bridge{d.demoStudents ? `, plus ${d.demoStudents} simulated` : ""}.
+            People data is the MVP seed, collected from public LinkedIn profiles; the CMC replaces it with the official alumni and club lists using the uploads below. {d.studentsSetUp}{" "}
+            {d.studentsSetUp === 1 ? "student has" : "students have"} set up Bridge.
           </p>
         </div>
       </div>
@@ -306,7 +305,10 @@ export default function CmcTotals() {
                       )}
                     </div>
                   </td>
-                  <td className="num">{r.ties}</td>
+                  <td className="num">
+                    {r.cbs}
+                    {r.speakers ? <span className="small muted"> +{r.speakers} spk</span> : null}
+                  </td>
                   <td className="num">{r.roles ?? "–"}</td>
                   <td className="num">{r.saves}</td>
                   <td className="num">{r.interest}</td>
@@ -534,21 +536,34 @@ function OutreachDraft({ row, onClose }: { row: CmcRow; onClose: () => void }) {
   const host = peopleAt(row.id, db, ["cbs", "speaker"])[0];
   const roles = row.roles ?? 0;
   const greeting = host ? `Hi ${host.person.name.split(" ")[0]},` : `Hi ${row.name} team,`;
+  // "Alum" only once the class year has graduated (May); a current student is "part of the CBS community".
+  const yr = Number(host?.person.cbsClassYear);
+  const now = new Date();
+  const graduated = !!yr && (yr < now.getFullYear() || (yr === now.getFullYear() && now.getMonth() >= 4));
   const hostLine = host
     ? host.position.kind === "cbs"
-      ? `As a ${cbsLabel(host.person)} alum, you'd be a natural host, and students would love to hear your path.`
+      ? graduated
+        ? `As a ${cbsLabel(host.person)} alum, you'd be a natural host, and students would love to hear your path.`
+        : "As part of the CBS community, you'd be a natural host, and students would love to hear your path."
       : "After your talk at CBS, students would love a closer look at the team."
     : "";
-  // A company that has already come to campus gets thanked first and asked back.
-  const past = db.engagements.filter((e) => e.companyId === row.id).sort((a, b) => (b.academicYear ?? "").localeCompare(a.academicYear ?? ""));
-  const thanks = past.length
-    ? `Thank you again for ${past.length > 1 ? `the ${past.length} CBS events your team has hosted, most recently the ${past[0].type.toLowerCase()}` : `the ${past[0].type.toLowerCase()}`}. Students are still asking about ${row.name}.`
-    : "";
-  const subject = `CBS students and ${row.name}: ${past.length ? "another" : "a"} coffee chat or info session this spring?`;
+  // A company that has already come to campus gets thanked for past events only; an upcoming one is mentioned as upcoming.
+  const mine = db.engagements.filter((e) => e.companyId === row.id).sort((a, b) => (b.eventDate ?? b.academicYear ?? "").localeCompare(a.eventDate ?? a.academicYear ?? ""));
+  const past = mine.filter((e) => !isUpcoming(e.eventDate));
+  const next = mine.filter((e) => isUpcoming(e.eventDate)).pop();
+  const thanks = [
+    past.length
+      ? `Thank you again for ${past.length > 1 ? `the ${past.length} CBS events your team has hosted, most recently the ${past[0].type.toLowerCase()}` : `the ${past[0].type.toLowerCase()} your team hosted`}. Students are still asking about ${row.name}.`
+      : "",
+    next ? `We're looking forward to the ${next.type.toLowerCase()} on ${fmtDate(next.eventDate!, { month: "short", day: "numeric" })}.` : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  const subject = `CBS students and ${row.name}: ${past.length || next ? "another" : "a"} coffee chat or info session this spring?`;
   const initial = [
     greeting,
     "",
-    `I'm on the Career Management Center team at Columbia Business School.${thanks ? ` ${thanks}` : ""} ${row.interest} MBA students have joined our interest list for ${row.name} this term, and ${row.saves} are tracking it.${roles ? ` You have ${roles} business ${roles === 1 ? "role" : "roles"} open in New York,` : " We don't see business roles posted in New York yet,"} so we'd love to connect the two.`,
+    `I'm on the Career Management Center team at Columbia Business School.${thanks ? ` ${thanks}` : ""} ${row.interest} CBS ${row.interest === 1 ? "student has" : "students have"} joined our interest list for ${row.name} so far, and ${row.saves} ${row.saves === 1 ? "has" : "have"} saved it to follow.${roles ? ` You have ${roles} business ${roles === 1 ? "role" : "roles"} open in New York,` : " We don't see business roles posted in New York yet,"} so we'd love to connect the two.`,
     "",
     `Would your team host a 45-minute coffee chat or info session in the next few weeks, on campus or virtual? We handle the room, promotion and RSVPs; you bring one or two people for a short talk and Q&A. ${hostLine}`.trim(),
     "",
