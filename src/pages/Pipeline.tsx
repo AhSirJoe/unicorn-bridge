@@ -146,12 +146,16 @@ export default function Pipeline() {
       </div>
 
       <div className="pstats">
-        <div><b>{rows.length}</b> companies</div>
-        <div><b>{reached}</b> people reached</div>
+        <div><b>{rows.length}</b> {rows.length === 1 ? "company" : "companies"}</div>
+        <div><b>{reached}</b> {reached === 1 ? "person" : "people"} reached</div>
         <div><b>{responded}</b> responded</div>
-        <div><b>{chats}</b> chats scheduled</div>
+        <div><b>{chats}</b> {chats === 1 ? "chat" : "chats"} scheduled</div>
         <div><b>{appliedCount}</b> {appliedCount === 1 ? "role" : "roles"} applied or further</div>
-        {overdue > 0 && <div className="due"><b>{overdue}</b> follow-ups due</div>}
+        {overdue > 0 && (
+          <div className="pstat-due">
+            <b>{overdue}</b> {overdue === 1 ? "follow-up" : "follow-ups"} due
+          </div>
+        )}
       </div>
 
       {rows.length === 0 ? (
@@ -450,7 +454,7 @@ function PersonLine({
     <div className="psr" role="row">
       <span role="cell" className="ps-person">
         <Avatar name={person.name} tone={tieClass(tie)} />
-        <span style={{ minWidth: 0 }}>
+        <span className="ps-text">
           <button className="linkbtn pname" onClick={onOpen} title="Open their card and draft a message">
             {person.name}
           </button>
@@ -472,17 +476,17 @@ function PersonLine({
           ))}
         </select>
       </span>
-      <span role="cell" className="small">
+      <span role="cell" className="small ps-last">
         {row.lastTouch ? (
-          <>
+          <span>
             {({ "Message sent": "Sent", Reply: "Reply", "Coffee chat": "Chat", "Follow-up": "Follow-up" } as Record<string, string>)[row.lastTouch.type] ?? row.lastTouch.type}{" "}
             <span className="muted">· {relDays(row.lastTouch.date)}</span>
-          </>
+          </span>
         ) : (
           <span className="muted">—</span>
         )}
       </span>
-      <span role="cell">
+      <span role="cell" className={row.dueOn ? "ps-due" : "ps-due ps-due-none"}>
         {row.dueOn ? (
           <input type="date" className="input pdate" value={row.dueOn.followUpDue ?? ""} onChange={(e) => onDue(e.target.value)} aria-label={`Follow-up date for ${person.name}`} />
         ) : (
