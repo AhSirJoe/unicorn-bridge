@@ -36,7 +36,7 @@ export default function App() {
           <Route path="/pipeline" element={<Pipeline />} />
           <Route path="/team" element={<TeamOps />} />
           <Route path="/cmc" element={<CmcTotals />} />
-          <Route path="*" element={<Navigate to="/companies" replace />} />
+          <Route path="*" element={<Navigate to="/map" replace />} />
         </Route>
       </Route>
     </Routes>

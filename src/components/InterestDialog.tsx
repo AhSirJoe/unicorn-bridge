@@ -38,44 +38,38 @@ export default function InterestDialog({ companyId, onClose }: { companyId: stri
         <p className="muted small">
           CBS can share this list with {company.name} as one package, instead of dozens of cold emails. Every student who joins is on the list. CBS does not screen or rank it.
         </p>
-        {onFile && (
-          <div className="seg" role="radiogroup" aria-label="Which resume">
-            <button type="button" role="radio" aria-checked={source === "stored"} aria-pressed={source === "stored"} onClick={() => setSource("stored")}>
-              Use my resume on file
-            </button>
-            <button type="button" role="radio" aria-checked={source === "upload"} aria-pressed={source === "upload"} onClick={() => setSource("upload")}>
-              Upload a different version
-            </button>
-          </div>
-        )}
-        {source === "stored" && onFile ? (
-          <div className="drop has">
-            <b>
-              {Icon.check()} {onFile}
-            </b>
-            <span className="small muted">The resume from your set-up{user?.resumeSize ? ` · ${Math.round(user.resumeSize / 1024)} KB` : ""}</span>
-          </div>
-        ) : (
-        <div className={`drop${file ? " has" : ""}`}>
-          {file ? (
-            <>
-              <b>
-                {Icon.check()} {file.name}
-              </b>
-              <span className="small muted">{Math.round(file.size / 1024)} KB</span>
-              <button type="button" className="linkbtn small" onClick={() => input.current?.click()}>
-                Choose a different file
-              </button>
-            </>
-          ) : (
-            <>
-              <b>Upload your resume</b>
-              <span className="small muted">PDF or Word, up to 5 MB. Separate from your set-up background.</span>
-              <button type="button" className="btn ghost sm" onClick={() => input.current?.click()}>
-                Choose file
-              </button>
-            </>
+        <fieldset className="rchoice">
+          <legend className="small" style={{ fontWeight: 600 }}>
+            Which resume should CBS share?
+          </legend>
+          {onFile && (
+            <label className={`ropt${source === "stored" ? " on" : ""}`}>
+              <input type="radio" name="resume-src" checked={source === "stored"} onChange={() => setSource("stored")} />
+              <span className="ropt-ico">{Icon.check()}</span>
+              <span className="ropt-txt">
+                <b>Use my resume on file</b>
+                <span className="small muted">
+                  {onFile}
+                  {user?.resumeSize ? ` · ${Math.round(user.resumeSize / 1024)} KB` : ""} · from your set-up
+                </span>
+              </span>
+            </label>
           )}
+          <label className={`ropt${source === "upload" ? " on" : ""}`}>
+            <input type="radio" name="resume-src" checked={source === "upload"} onChange={() => setSource("upload")} />
+            <span className="ropt-ico">↑</span>
+            <span className="ropt-txt">
+              <b>{onFile ? "Upload a version for " + company.name : "Upload your resume"}</b>
+              <span className="small muted">
+                {file ? `${file.name} · ${Math.round(file.size / 1024)} KB` : "PDF or Word, up to 5 MB"}
+              </span>
+            </span>
+            {source === "upload" && (
+              <button type="button" className="btn ghost sm" onClick={() => input.current?.click()}>
+                {file ? "Change file" : "Choose file"}
+              </button>
+            )}
+          </label>
           <input
             ref={input}
             type="file"
@@ -83,11 +77,13 @@ export default function InterestDialog({ companyId, onClose }: { companyId: stri
             hidden
             onChange={(e) => {
               const f = e.target.files?.[0];
-              if (f) setFile(f);
+              if (f) {
+                setFile(f);
+                setSource("upload");
+              }
             }}
           />
-        </div>
-        )}
+        </fieldset>
         <label className="check">
           <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
           <span>

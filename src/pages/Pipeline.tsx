@@ -4,7 +4,7 @@ import { useBridge, useToast } from "../lib/store";
 import { CONTACT_STAGES, ROLE_STATUSES, type Company, type ContactStage, type Interaction, type RoleStatus } from "../data/types";
 import { displayTitle, fmtDate, liveRoles, peopleAt, relDays, tieFor, todayISO } from "../lib/compute";
 import { fnShort } from "../data/helpers";
-import { Avatar, CompanyLogo, TiePill } from "../components/ui";
+import { Avatar, CompanyLogo } from "../components/ui";
 import { tieClass } from "../lib/compute";
 import { Icon } from "../components/icons";
 
@@ -150,7 +150,7 @@ export default function Pipeline() {
         <div><b>{reached}</b> people reached</div>
         <div><b>{responded}</b> responded</div>
         <div><b>{chats}</b> chats scheduled</div>
-        <div><b>{appliedCount}</b> roles applied or further</div>
+        <div><b>{appliedCount}</b> {appliedCount === 1 ? "role" : "roles"} applied or further</div>
         {overdue > 0 && <div className="due"><b>{overdue}</b> follow-ups due</div>}
       </div>
 
@@ -196,7 +196,9 @@ export default function Pipeline() {
               <span role="columnheader">Company</span>
               <span role="columnheader">People</span>
               <span role="columnheader">Next follow-up</span>
-              <span role="columnheader">Roles &amp; status</span>
+              <span role="columnheader" title="Pick open roles at this company and mark how far you got: Interested, Applied, Interviewing, Offer">
+                Roles you're pursuing
+              </span>
               <span role="columnheader">Last activity</span>
               <span role="columnheader" aria-label="Actions" />
             </div>
@@ -253,32 +255,58 @@ export default function Pipeline() {
                         </button>
                       )}
                       <button className="pexp" onClick={() => toggle(r.c.id)} aria-expanded={isOpen} aria-label={`${isOpen ? "Collapse" : "Expand"} ${r.c.name}`}>
-                        ▸
+                        <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+                          <path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
                       </button>
                       <CompanyLogo name={r.c.name} size="sm" />
-                      <span style={{ minWidth: 0 }}>
+                      <span className="pc-meta">
                         <Link to={`/companies/${r.c.id}`} className="pname">
                           {r.c.name}
                         </Link>
-                        <span className="small muted">{r.c.stage ?? "Stage not reported"}</span>
+                        <span className="small muted">
+                          {[r.c.stage, cbsHere ? `${cbsHere} CBS ${cbsHere === 1 ? "person" : "people"}` : ""].filter(Boolean).join(" · ") || "Stage not reported"}
+                        </span>
                       </span>
                     </span>
                     <span role="cell" className="pc-people">
                       {r.people.length ? (
-                        CONTACT_STAGES.filter((s) => r.counts[s]).map((s) => (
-                          <span key={s} className={`stg ${STAGE_CLASS[s]}`}>
-                            {r.counts[s]} {s.toLowerCase()}
+                        <>
+                          <span className="astack" aria-hidden="true">
+                            {r.people.slice(0, 4).map((p) => {
+                              const nm = db.people.find((x) => x.id === p.personId)?.name ?? "?";
+                              return (
+                                <span key={p.personId} className={`a ${STAGE_CLASS[p.stage]}`} title={`${nm}: ${p.stage}`}>
+                                  {nm.split(" ").map((w) => w[0]).slice(0, 2).join("")}
+                                </span>
+                              );
+                            })}
+                            {r.people.length > 4 && <span className="a more">+{r.people.length - 4}</span>}
                           </span>
-                        ))
+                          <span className="pc-counts">
+                            {CONTACT_STAGES.filter((s) => r.counts[s]).map((s) => (
+                              <span key={s} className={`stg ${STAGE_CLASS[s]}`}>
+                                {r.counts[s]} {s === "Reached out" ? "reached out" : s === "Has responded" ? "responded" : "chat"}
+                              </span>
+                            ))}
+                          </span>
+                        </>
                       ) : (
                         <span className="small muted">
                           No outreach yet ·{" "}
-                          <Link to={`/companies/${r.c.id}`}>{cbsHere ? `${cbsHere} CBS ${cbsHere === 1 ? "person" : "people"} here` : "find people"}</Link>
+                          <Link to={`/companies/${r.c.id}`}>{cbsHere ? "reach out" : "find people"}</Link>
                         </span>
                       )}
                     </span>
-                    <span role="cell" className={`pc-due${r.nextDue && r.nextDue <= today ? " late" : ""}`}>
-                      {r.nextDue ? (r.nextDue < today ? `Overdue · ${fmtDate(r.nextDue, { month: "short", day: "numeric" })}` : fmtDate(r.nextDue, { month: "short", day: "numeric" })) : <span className="muted">—</span>}
+                    <span role="cell" className="pc-due">
+                      {r.nextDue ? (
+                        <span className={`duepill${r.nextDue <= today ? " late" : ""}`}>
+                          {r.nextDue < today ? "Overdue · " : r.nextDue === today ? "Today · " : ""}
+                          {fmtDate(r.nextDue, { month: "short", day: "numeric" })}
+                        </span>
+                      ) : (
+                        <span className="muted">—</span>
+                      )}
                     </span>
                     <span role="cell" className="pc-roles">
                       {tr.map((t) => (
@@ -308,7 +336,7 @@ export default function Pipeline() {
                             if (role) setRoleStatus(r.c.id, role.id, role.titleAsPosted.trim(), "Interested");
                           }}
                         >
-                          <option value="">+ Track a role</option>
+                          <option value="">+ Add a role</option>
                           {untracked.map((x) => (
                             <option key={x.id} value={x.id}>
                               {x.titleAsPosted.trim()}
@@ -317,7 +345,7 @@ export default function Pipeline() {
                           ))}
                         </select>
                       ) : (
-                        !tr.length && <span className="small muted">No open roles posted</span>
+                        !tr.length && <span className="small muted">No open NYC roles posted</span>
                       )}
                     </span>
                     <span role="cell" className="pc-last small muted">
@@ -378,7 +406,7 @@ export default function Pipeline() {
             })}
           </div>
           <p className="small muted" style={{ marginTop: 10 }}>
-            Stages follow what you log ("Mark as sent", a reply, a chat) unless you change them here. Roles you mark Applied or further are counted, without your name, for the CMC.
+            People's stages follow what you log ("Mark as sent", a reply, a chat) unless you change them here. "Roles you're pursuing" keeps track of the open roles you care about at each company, and how far you got: Interested, Applied, Interviewing, Offer. Applications are counted, without your name, for the CMC.
           </p>
         </>
       )}
@@ -423,12 +451,11 @@ function PersonLine({
       <span role="cell" className="ps-person">
         <Avatar name={person.name} tone={tieClass(tie)} />
         <span style={{ minWidth: 0 }}>
-          <button className="linkbtn pname" onClick={onOpen}>
+          <button className="linkbtn pname" onClick={onOpen} title="Open their card and draft a message">
             {person.name}
           </button>
           <span className="small muted ps-title">{displayTitle(person, position)}</span>
         </span>
-        <TiePill tie={tie} />
       </span>
       <span role="cell">
         <select
@@ -448,7 +475,8 @@ function PersonLine({
       <span role="cell" className="small">
         {row.lastTouch ? (
           <>
-            {row.lastTouch.type} <span className="muted">· {relDays(row.lastTouch.date)}</span>
+            {({ "Message sent": "Sent", Reply: "Reply", "Coffee chat": "Chat", "Follow-up": "Follow-up" } as Record<string, string>)[row.lastTouch.type] ?? row.lastTouch.type}{" "}
+            <span className="muted">· {relDays(row.lastTouch.date)}</span>
           </>
         ) : (
           <span className="muted">—</span>

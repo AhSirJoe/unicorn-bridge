@@ -122,7 +122,7 @@ export default function Setup() {
       </div>
       <form className="setup" onSubmit={submit} noValidate>
         <div className="eyebrow">{editing ? "Your set-up" : "Set up once"}</div>
-        <h1 style={{ marginTop: 6 }}>Welcome{firstName.trim() ? `, ${firstName.trim()}` : ""}. Tell us what you're looking for.</h1>
+        <h1 style={{ marginTop: 6 }}>{profile ? "Your set-up" : `Welcome${firstName.trim() ? `, ${firstName.trim()}` : ""}. Tell us what you're looking for.`}</h1>
 
         <div className="steps">
           <div className="q">

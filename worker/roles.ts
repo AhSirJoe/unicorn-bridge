@@ -146,7 +146,7 @@ export async function refreshRoles(env: Env, onlyCompanyIds?: string[]): Promise
   // Only answers from AI or a person are reused; rules are re-run each time so rule fixes apply.
   for (const row of (await env.DB.prepare("SELECT title_norm, business, function FROM title_class WHERE source IN ('ai', 'human')").all<{ title_norm: string; business: number; function: string | null }>()).results)
     cache.set(row.title_norm, { business: !!row.business, fn: row.function });
-  const local = fetched.map(({ c, postings }) => ({ c, all: postings, postings: postings.filter((p) => isNycOrRemoteUS(p.locations, p.isRemote)) }));
+  const local = fetched.map(({ c, postings }) => ({ c, all: postings, postings: postings.filter((p) => isNycOrRemoteUS(p.locations, p.isRemote, p.title)) }));
   const unknown = new Set<string>();
   const newClass: { key: string; business: boolean; fn: string | null; source: string }[] = [];
   for (const { postings } of local) {

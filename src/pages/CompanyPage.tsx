@@ -497,7 +497,7 @@ export default function CompanyPage() {
 
           <div className="panel" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             <h2 style={{ fontSize: 17 }}>Is something wrong?</h2>
-            <p className="small muted">Roles refresh weekly from {c.name}'s job board; funding comes from the cited source. Tell us if anything is off.</p>
+            <p className="small muted">Roles refresh regularly from {c.name}'s job board; funding comes from the cited source. Tell us if anything is off.</p>
             <button className="btn ghost sm" style={{ alignSelf: "flex-start" }} onClick={() => setFlag({ type: "Company", id: c.id })}>
               {Icon.flag()} Flag something wrong
             </button>

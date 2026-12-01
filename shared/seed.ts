@@ -273,7 +273,7 @@ export function buildBundle(input: SeedInput): { bundle: SeedBundle; report: Imp
       person = {
         id: `S-${a.affiliation_id}`,
         name: a.speaker_name,
-        linkedin_url: /linkedin\.com\/in\//i.test(a.source_url || "") ? a.source_url : null,
+        linkedin_url: a.speaker_linkedin?.trim() || (/linkedin\.com\/in\//i.test(a.source_url || "") ? a.source_url : null),
         headline: `${a.speaker_title} at ${a.company_name}`,
         // Optional: a Columbia tie the team confirmed (e.g. "Columbia alum"); shown as the label, never as CBS.
         cbs_program: /^columbia\b/i.test(a.speaker_program || "") ? a.speaker_program : null,

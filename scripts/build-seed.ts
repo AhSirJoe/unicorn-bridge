@@ -26,6 +26,14 @@ if (!Company.length) {
 
 const changes: string[] = [];
 
+// Companies added after the v3 seed (researched, sourced), e.g. a European company with a real NYC hub.
+for (const c of read(join(curDir, "companies_added.csv"))) {
+  if (Company.some((x) => x.company_id === c.company_id || x.name.toLowerCase() === c.name.toLowerCase())) throw new Error(`companies_added: ${c.name} is already in the seed`);
+  for (const k of Object.keys(Company[0])) c[k] ??= "";
+  Company.push(c);
+  changes.push(`Company ${c.company_id} (${c.name}) added: ${c.data_source}`);
+}
+
 // Person extras (structured fields for checked profiles)
 for (const e of read(join(curDir, "person_extras.csv"))) {
   const p = Person.find((x) => x.person_id === e.person_id);

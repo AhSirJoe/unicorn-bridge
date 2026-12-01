@@ -144,7 +144,7 @@ function DataTab({ o, reload }: { o: Overview; reload: () => void }) {
       <div className="grid2">
         <div className="panel" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           <h2 style={{ fontSize: 18 }}>Live roles</h2>
-          <p className="small muted">Pulls every company's public job board (Greenhouse, Ashby, Lever), keeps New York and remote-US business roles, and closes postings that disappeared. Runs every Monday automatically. Run it on demo morning too.</p>
+          <p className="small muted">Pulls every company's public job board (Greenhouse, Ashby, Lever), keeps New York and remote-US business roles, and closes postings that disappeared. Runs automatically on the schedule set on the CMC page (monthly by default). Run it on demo morning too.</p>
           <button className="btn accent" style={{ alignSelf: "flex-start" }} disabled={!!busy} onClick={() => run("Roles refresh", "/api/team/refresh-roles")}>
             {busy === "Roles refresh" ? "Refreshing 91 job boards…" : "Refresh roles now"}
           </button>

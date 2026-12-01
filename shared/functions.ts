@@ -166,11 +166,16 @@ export function seniorityOf(title: string): Seniority {
 
 const NYC = /\b(new york|nyc|manhattan|brooklyn|queens|ny,? ny|new york city|jersey city)\b/i;
 const US_REMOTE = /\b(remote)\b.*\b(us|usa|united states|u\.s\.|north america|americas)\b|\b(us|usa|united states|u\.s\.)\b.*\bremote\b|^remote$/i;
-const NON_US = /\b(london|uk|united kingdom|europe|emea|madrid|stockholm|paris|berlin|amsterdam|dublin|toronto|canada|india|bangalore|bengaluru|singapore|sydney|australia|tokyo|japan|brazil|são paulo|sao paulo|mexico|tel aviv|israel|apac|latam)\b/i;
+const NON_US = /\b(london|uk|united kingdom|europe|emea|madrid|stockholm|paris|berlin|amsterdam|dublin|toronto|canada|india|bangalore|bengaluru|singapore|sydney|australia|tokyo|japan|brazil|são paulo|sao paulo|mexico|tel aviv|israel|apac|latam|turkey|türkiye|istanbul|uae|united arab emirates|dubai|abu dhabi|saudi|riyadh|ksa|qatar|middle east|mena|africa|germany|munich|france|spain|italy|milan|poland|warsaw|netherlands|nordics|dach|benelux|korea|seoul|china|hong kong|taiwan|philippines|indonesia|vietnam|argentina|chile|colombia|portugal|lisbon|switzerland|zurich|sweden|norway|denmark|finland)\b/i;
 
-/** True for postings in New York or remote within the US. */
-export function isNycOrRemoteUS(locations: string[], isRemote = false): boolean {
+/**
+ * True for postings in New York or remote within the US. A remote posting whose title names another
+ * market ("Sales Development - Turkey", "Account Executive - UAE") is not a US role, even when the
+ * board only says "Remote".
+ */
+export function isNycOrRemoteUS(locations: string[], isRemote = false, title = ""): boolean {
   if (locations.some((l) => NYC.test(l))) return true;
+  if (NON_US.test(title)) return false;
   if (isRemote && !locations.some((l) => NON_US.test(l))) return true;
   return locations.some((l) => US_REMOTE.test(l) && !NON_US.test(l));
 }
