@@ -40,7 +40,8 @@ export async function identify(req: Request, env: Env): Promise<Identity | null>
   if (!email) return null;
   email = email.toLowerCase();
   const team = (env.TEAM_EMAILS || "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
-  return { email, isTeam: team.includes(email) };
+  // "*" makes every signed-in user an admin (CMC tools and team view). Access still decides who can sign in.
+  return { email, isTeam: team.includes("*") || team.includes(email) };
 }
 
 export function devCookie(email: string | null): string {

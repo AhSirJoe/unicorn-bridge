@@ -1,359 +1,421 @@
-import { useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useBridge, useToast } from "../lib/store";
-import { INTERACTION_TYPES, PIPELINE_STAGES, type InteractionType, type PipelineStage } from "../data/types";
-import { addDaysISO, fmtDate, peopleAt, peopleCards, relDays, thisWeekRange, todayISO } from "../lib/compute";
-import { CompanyLogo, TiePill } from "../components/ui";
+import { CONTACT_STAGES, ROLE_STATUSES, type Company, type ContactStage, type Interaction, type RoleStatus } from "../data/types";
+import { displayTitle, fmtDate, liveRoles, peopleAt, relDays, tieFor, todayISO } from "../lib/compute";
+import { fnShort } from "../data/helpers";
+import { Avatar, CompanyLogo, TiePill } from "../components/ui";
+import { tieClass } from "../lib/compute";
 import { Icon } from "../components/icons";
 
-/** Screen 3: track the search in one place. */
+/*
+ * My pipeline as a smart table: one row per saved company, the people you contacted nested under it.
+ * A person's stage follows what you logged (sent, reply, chat) unless you set it yourself; whichever is
+ * newer wins. The last column tracks the open roles you care about and how far you got with each.
+ */
+
+type Row = {
+  c: Company;
+  savedAt: string;
+  people: PersonRow[];
+  last: string | null; // latest activity at this company
+  counts: Record<ContactStage, number>;
+  nextDue: string | null;
+};
+type PersonRow = {
+  personId: string;
+  stage: ContactStage;
+  auto: boolean; // true when the stage comes from the log, not a manual choice
+  lastTouch: Interaction | null;
+  dueOn: Interaction | null; // the message carrying the open follow-up date
+  note: string;
+};
+
+const STAGE_CLASS: Record<ContactStage, string> = { "Reached out": "s1", "Has responded": "s2", "Chat scheduled": "s3" };
+const STATUS_CLASS: Record<RoleStatus, string> = { Interested: "r0", Applied: "r1", Interviewing: "r2", Offer: "r3" };
+type Filter = "all" | "due" | "responded" | "applied";
+
 export default function Pipeline() {
-  const { db, mySaved, myInteractions, logInteraction, updateInteraction } = useBridge();
+  const { db, profile, mySaved, myInteractions, contacts, roleTracks, setContact, setRoleStatus, toggleSave, logInteraction, updateInteraction } = useBridge();
   const toast = useToast();
   const [params, setParams] = useSearchParams();
-  const selId = params.get("company");
-  const select = (id: string | null) => {
-    const next = new URLSearchParams(params);
-    if (id) next.set("company", id);
-    else next.delete("company");
-    setParams(next, { replace: true });
-  };
+  const [q, setQ] = useState("");
+  const [filter, setFilter] = useState<Filter>("all");
+  const [sort, setSort] = useState<"recent" | "name" | "responses">("recent");
+  const [open, setOpen] = useState<Set<string>>(new Set());
+  const today = todayISO();
+
   const openPerson = (id: string) => {
     const next = new URLSearchParams(params);
     next.set("person", id);
     setParams(next);
   };
 
-  const { start, end } = thisWeekRange();
-  const today = todayISO();
-  const weekEnd = addDaysISO(6); // follow-ups due in the next 7 days, plus anything overdue
-  const actionsThisWeek = myInteractions.filter((i) => new Date(i.date) >= start && new Date(i.date) < end).length;
-  const replies = myInteractions.filter((i) => i.type === "Reply").length;
-  const chats = myInteractions.filter((i) => i.type === "Coffee chat").length;
-  const sent = myInteractions.filter((i) => i.type === "Message sent").length;
+  const rows: Row[] = useMemo(() => {
+    const byCompany = new Map(db.companies.map((c) => [c.id, c]));
+    return mySaved
+      .filter((s) => byCompany.has(s.companyId)) // a company below the CMC's bar drops out quietly
+      .map((s) => {
+        const c = byCompany.get(s.companyId)!;
+        const log = myInteractions.filter((i) => i.companyId === c.id).sort((a, b) => b.date.localeCompare(a.date));
+        const ids = [...new Set([...log.map((i) => i.personId), ...contacts.filter((x) => x.companyId === c.id).map((x) => x.personId)])];
+        const people: PersonRow[] = ids.map((pid) => {
+          const mine = log.filter((i) => i.personId === pid);
+          const derived: ContactStage = mine.some((i) => i.type === "Coffee chat") ? "Chat scheduled" : mine.some((i) => i.type === "Reply") ? "Has responded" : "Reached out";
+          const ct = contacts.find((x) => x.personId === pid);
+          const manual = !!ct?.stage && (!mine[0] || ct.updatedAt >= mine[0].date);
+          const stage = manual ? ct!.stage! : derived;
+          const dueOn = stage === "Reached out" ? (mine.find((i) => (i.type === "Message sent" || i.type === "Follow-up") && i.followUpDue) ?? null) : null;
+          return { personId: pid, stage, auto: !manual, lastTouch: mine[0] ?? null, dueOn, note: ct?.note ?? "" };
+        });
+        const counts = { "Reached out": 0, "Has responded": 0, "Chat scheduled": 0 } as Record<ContactStage, number>;
+        people.forEach((p) => counts[p.stage]++);
+        const dues = people.map((p) => p.dueOn?.followUpDue).filter(Boolean).sort() as string[];
+        return { c, savedAt: s.dateSaved, people, last: log[0]?.date ?? null, counts, nextDue: dues[0] ?? null };
+      });
+  }, [db.companies, mySaved, myInteractions, contacts]);
 
-  // Open follow-ups: the latest interaction per person that carries a due date, due by the end of this week.
-  const latestByPerson = new Map<string, (typeof myInteractions)[number]>();
-  [...myInteractions].sort((a, b) => a.date.localeCompare(b.date)).forEach((i) => latestByPerson.set(i.personId, i));
-  const openDue = myInteractions.filter((i) => i.followUpDue && latestByPerson.get(i.personId)?.id === i.id);
-  const dueThisWeek = openDue.filter((i) => i.followUpDue! <= weekEnd).sort((a, b) => a.followUpDue!.localeCompare(b.followUpDue!));
+  const tracked = (companyId: string) => roleTracks.filter((r) => r.companyId === companyId);
+  const appliedCount = roleTracks.filter((r) => r.status !== "Interested").length;
 
-  const company = (id: string) => db.companies.find((c) => c.id === id)!;
-  const person = (id: string) => db.people.find((p) => p.id === id);
-  const sel = mySaved.find((s) => s.companyId === selId);
+  const shown = rows
+    .filter((r) => !q.trim() || r.c.name.toLowerCase().includes(q.trim().toLowerCase()) || r.people.some((p) => db.people.find((x) => x.id === p.personId)?.name.toLowerCase().includes(q.trim().toLowerCase())))
+    .filter((r) =>
+      filter === "due" ? !!r.nextDue && r.nextDue <= today : filter === "responded" ? r.counts["Has responded"] + r.counts["Chat scheduled"] > 0 : filter === "applied" ? tracked(r.c.id).some((t) => t.status !== "Interested") : true
+    )
+    .sort((a, b) =>
+      sort === "name"
+        ? a.c.name.localeCompare(b.c.name)
+        : sort === "responses"
+          ? b.counts["Has responded"] + b.counts["Chat scheduled"] - (a.counts["Has responded"] + a.counts["Chat scheduled"]) || a.c.name.localeCompare(b.c.name)
+          : (b.last ?? b.savedAt).localeCompare(a.last ?? a.savedAt)
+    );
+
+  // Open the most active companies at first; the student can expand or collapse any row.
+  useEffect(() => {
+    setOpen((cur) => (cur.size ? cur : new Set(rows.filter((r) => r.people.length).slice(0, 4).map((r) => r.c.id))));
+  }, [rows]);
+  const toggle = (id: string) => setOpen((cur) => {
+    const n = new Set(cur);
+    if (n.has(id)) n.delete(id);
+    else n.add(id);
+    return n;
+  });
+
+  const reached = rows.reduce((n, r) => n + r.people.length, 0);
+  const responded = rows.reduce((n, r) => n + r.counts["Has responded"] + r.counts["Chat scheduled"], 0);
+  const chats = rows.reduce((n, r) => n + r.counts["Chat scheduled"], 0);
+  const overdue = rows.filter((r) => r.nextDue && r.nextDue <= today).length;
 
   return (
     <>
       <div className="page-head">
         <div>
           <h1>My pipeline</h1>
-          <p>Every company you're working, by stage. "Mark as sent" and logged replies move a company forward for you.</p>
+          <p>Every company you saved, the people you reached there, and the roles you're going after. Edit any cell; it saves as you go.</p>
         </div>
         <Link to="/companies" className="btn ghost">
           Find more companies
         </Link>
       </div>
 
-      <div className="stat-row" style={{ marginBottom: 18 }}>
-        <div className="stat">
-          <div className="n">{mySaved.length}</div>
-          <div className="l">{mySaved.length === 1 ? "company" : "companies"} in your pipeline</div>
-        </div>
-        <div className="stat">
-          <div className="n">{actionsThisWeek}</div>
-          <div className="l">outreach actions, last 7 days</div>
-        </div>
-        <div className="stat">
-          <div className="n">{sent}</div>
-          <div className="l">messages sent</div>
-        </div>
-        <div className="stat">
-          <div className="n">
-            {replies} / {chats}
-          </div>
-          <div className="l">replies / coffee chats</div>
-        </div>
+      <div className="pstats">
+        <div><b>{rows.length}</b> companies</div>
+        <div><b>{reached}</b> people reached</div>
+        <div><b>{responded}</b> responded</div>
+        <div><b>{chats}</b> chats scheduled</div>
+        <div><b>{appliedCount}</b> roles applied or further</div>
+        {overdue > 0 && <div className="due"><b>{overdue}</b> follow-ups due</div>}
       </div>
 
-      {dueThisWeek.length > 0 && (
-        <section className="panel" style={{ marginBottom: 18 }} aria-labelledby="h-due">
-          <h2 id="h-due" style={{ fontSize: 18, marginBottom: 10 }}>
-            Follow-ups due this week
-          </h2>
-          <div className="due">
-            {dueThisWeek.map((i) => {
-              const p = person(i.personId);
-              const over = i.followUpDue! < today;
+      {rows.length === 0 ? (
+        <div className="empty">
+          Your pipeline is empty. Save companies with ♥ on <Link to="/companies">Companies</Link> or the <Link to="/map">network map</Link>, then reach out from any person's card.
+        </div>
+      ) : (
+        <>
+          <div className="ptools">
+            <input className="input" placeholder="Search companies or people" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search the pipeline" />
+            <div className="seg" role="group" aria-label="Show">
+              {(
+                [
+                  ["all", "All"],
+                  ["due", "Follow-up due"],
+                  ["responded", "Responded"],
+                  ["applied", "Applied"],
+                ] as [Filter, string][]
+              ).map(([id, label]) => (
+                <button key={id} aria-pressed={filter === id} onClick={() => setFilter(id)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+            <label className="sortlbl">
+              <span className="small muted">Sort</span>
+              <select className="select" value={sort} onChange={(e) => setSort(e.target.value as typeof sort)}>
+                <option value="recent">Recent activity</option>
+                <option value="responses">Most responses</option>
+                <option value="name">A to Z</option>
+              </select>
+            </label>
+            <button className="linkbtn small" onClick={() => setOpen(open.size ? new Set() : new Set(shown.map((r) => r.c.id)))}>
+              {open.size ? "Collapse all" : "Expand all"}
+            </button>
+          </div>
+
+          <div className="ptable" role="table" aria-label="My pipeline">
+            <div className="ph" role="row">
+              <span role="columnheader">Company</span>
+              <span role="columnheader">People</span>
+              <span role="columnheader">Next follow-up</span>
+              <span role="columnheader">Roles &amp; status</span>
+              <span role="columnheader">Last activity</span>
+              <span role="columnheader" aria-label="Actions" />
+            </div>
+            {shown.length === 0 && <div className="empty" style={{ margin: 12 }}>Nothing matches. Try another filter.</div>}
+            {shown.map((r) => {
+              const isOpen = open.has(r.c.id);
+              const roles = liveRoles(r.c.id, db.roles);
+              const mineFn = (fid: string | null) => !!fid && !!profile?.targetFunctions.includes(fid);
+              const tr = tracked(r.c.id);
+              const untracked = roles.filter((x) => !tr.some((t) => t.roleId === x.id)).sort((a, b) => Number(mineFn(b.functionId)) - Number(mineFn(a.functionId)));
+              const cbsHere = peopleAt(r.c.id, db).length;
               return (
-                <div key={i.id} className={`item${over ? " over" : ""}`}>
-                  <span style={{ flex: 1, minWidth: 200 }}>
-                    <b>{p?.name}</b> at {company(i.companyId).name} · {over ? "overdue since" : "due"} {fmtDate(i.followUpDue!, { weekday: "short", month: "short", day: "numeric" })}
-                  </span>
-                  <button className="btn sm" onClick={() => p && openPerson(p.id)}>
-                    Open
-                  </button>
-                  <button
-                    className="btn ghost sm"
-                    onClick={() => {
-                      logInteraction({ personId: i.personId, companyId: i.companyId, type: "Follow-up", via: "Logged manually" });
-                      updateInteraction(i.id, { followUpDue: null });
-                      toast("Follow-up logged");
-                    }}
-                  >
-                    {Icon.check()} I followed up
-                  </button>
-                </div>
+                <Fragment key={r.c.id}>
+                  <div className={`pr${isOpen ? " open" : ""}`} role="row">
+                    <span role="cell" className="pc-co">
+                      <button className="pexp" onClick={() => toggle(r.c.id)} aria-expanded={isOpen} aria-label={`${isOpen ? "Collapse" : "Expand"} ${r.c.name}`}>
+                        ▸
+                      </button>
+                      <CompanyLogo name={r.c.name} size="sm" />
+                      <span style={{ minWidth: 0 }}>
+                        <Link to={`/companies/${r.c.id}`} className="pname">
+                          {r.c.name}
+                        </Link>
+                        <span className="small muted">{r.c.stage ?? "Stage not reported"}</span>
+                      </span>
+                    </span>
+                    <span role="cell" className="pc-people">
+                      {r.people.length ? (
+                        CONTACT_STAGES.filter((s) => r.counts[s]).map((s) => (
+                          <span key={s} className={`stg ${STAGE_CLASS[s]}`}>
+                            {r.counts[s]} {s.toLowerCase()}
+                          </span>
+                        ))
+                      ) : (
+                        <span className="small muted">
+                          No outreach yet ·{" "}
+                          <Link to={`/companies/${r.c.id}`}>{cbsHere ? `${cbsHere} CBS ${cbsHere === 1 ? "person" : "people"} here` : "find people"}</Link>
+                        </span>
+                      )}
+                    </span>
+                    <span role="cell" className={`pc-due${r.nextDue && r.nextDue <= today ? " late" : ""}`}>
+                      {r.nextDue ? (r.nextDue < today ? `Overdue · ${fmtDate(r.nextDue, { month: "short", day: "numeric" })}` : fmtDate(r.nextDue, { month: "short", day: "numeric" })) : <span className="muted">—</span>}
+                    </span>
+                    <span role="cell" className="pc-roles">
+                      {tr.map((t) => (
+                        <span key={t.roleId} className={`rchip ${STATUS_CLASS[t.status]}`} title={t.roleTitle}>
+                          <span className="rt">{t.roleTitle}</span>
+                          <select
+                            value={t.status}
+                            aria-label={`Status for ${t.roleTitle}`}
+                            onChange={(e) => setRoleStatus(r.c.id, t.roleId, t.roleTitle, e.target.value === "remove" ? null : (e.target.value as RoleStatus))}
+                          >
+                            {ROLE_STATUSES.map((s) => (
+                              <option key={s} value={s}>
+                                {s}
+                              </option>
+                            ))}
+                            <option value="remove">Stop tracking</option>
+                          </select>
+                        </span>
+                      ))}
+                      {untracked.length > 0 ? (
+                        <select
+                          className="radd"
+                          value=""
+                          aria-label={`Track a role at ${r.c.name}`}
+                          onChange={(e) => {
+                            const role = roles.find((x) => x.id === e.target.value);
+                            if (role) setRoleStatus(r.c.id, role.id, role.titleAsPosted.trim(), "Interested");
+                          }}
+                        >
+                          <option value="">+ Track a role</option>
+                          {untracked.map((x) => (
+                            <option key={x.id} value={x.id}>
+                              {x.titleAsPosted.trim()}
+                              {mineFn(x.functionId) ? ` (${fnShort(x.functionId!)})` : ""}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        !tr.length && <span className="small muted">No open roles posted</span>
+                      )}
+                    </span>
+                    <span role="cell" className="pc-last small muted">
+                      {r.last ? relDays(r.last) : `Saved ${relDays(r.savedAt)}`}
+                    </span>
+                    <span role="cell" className="pc-act">
+                      <button
+                        className="iconbtn"
+                        title="Remove from pipeline"
+                        aria-label={`Remove ${r.c.name} from your pipeline`}
+                        onClick={() => {
+                          toggleSave(r.c.id);
+                          toast(`${r.c.name} removed from your pipeline. Your notes and logged outreach are kept.`);
+                        }}
+                      >
+                        <span style={{ width: 16, height: 16, display: "inline-flex", color: "var(--strong)" }}>{Icon.heart(true)}</span>
+                      </button>
+                    </span>
+                  </div>
+
+                  {isOpen && (
+                    <div className="psub" role="rowgroup">
+                      {r.people.length === 0 ? (
+                        <div className="pempty small muted">
+                          Reach out from a CBS person's card on the <Link to={`/companies/${r.c.id}`}>{r.c.name} page</Link>; "Mark as sent" adds them here.
+                        </div>
+                      ) : (
+                        <>
+                          <div className="psh" role="row">
+                            <span role="columnheader">Person</span>
+                            <span role="columnheader">Stage</span>
+                            <span role="columnheader">Last touch</span>
+                            <span role="columnheader">Follow-up</span>
+                            <span role="columnheader">Notes</span>
+                            <span role="columnheader" aria-label="Log" />
+                          </div>
+                          {r.people.map((p) => (
+                            <PersonLine
+                              key={p.personId}
+                              row={p}
+                              companyId={r.c.id}
+                              onOpen={() => openPerson(p.personId)}
+                              onStage={(s) => setContact(p.personId, r.c.id, { stage: s })}
+                              onNote={(note) => setContact(p.personId, r.c.id, { note })}
+                              onDue={(d) => p.dueOn && updateInteraction(p.dueOn.id, { followUpDue: d || null })}
+                              onLog={(type) => {
+                                logInteraction({ personId: p.personId, companyId: r.c.id, type, via: "Logged manually" });
+                                toast(`${type} logged`);
+                              }}
+                            />
+                          ))}
+                        </>
+                      )}
+                    </div>
+                  )}
+                </Fragment>
               );
             })}
           </div>
-        </section>
+          <p className="small muted" style={{ marginTop: 10 }}>
+            Stages follow what you log ("Mark as sent", a reply, a chat) unless you change them here. Roles you mark Applied or further are counted, without your name, for the CMC.
+          </p>
+        </>
       )}
-
-      {mySaved.length === 0 ? (
-        <div className="empty">
-          Nothing saved yet. Tap the heart on any company in the <Link to="/companies">directory</Link>, or mark a message as sent, and it lands here.
-        </div>
-      ) : (
-        <div className="kanban" role="list">
-          {PIPELINE_STAGES.map((stage) => {
-            const items = mySaved.filter((s) => s.stage === stage);
-            return (
-              <section key={stage} className="col" aria-label={stage} role="listitem">
-                <h3>
-                  {stage} <span className="mono">{items.length}</span>
-                </h3>
-                {items.map((s) => {
-                  const c = company(s.companyId);
-                  const ints = myInteractions.filter((i) => i.companyId === c.id);
-                  const last = [...ints].sort((a, b) => b.date.localeCompare(a.date))[0];
-                  const due = dueThisWeek.find((i) => i.companyId === c.id);
-                  // L2: one-tap reply logging for the person last messaged here.
-                  const awaiting = last && (last.type === "Message sent" || last.type === "Follow-up") ? person(last.personId) : undefined;
-                  return (
-                    <div key={s.id} className={`pcard${selId === c.id ? " on" : ""}`}>
-                      <button className="pmain" aria-pressed={selId === c.id} onClick={() => select(selId === c.id ? null : c.id)}>
-                        <span className="nm">
-                          <CompanyLogo name={c.name} size="sm" />
-                          {c.name}
-                        </span>
-                        <span className="sm">{last ? `${last.type} ${relDays(last.date)}` : `Saved ${relDays(s.dateSaved)}`}</span>
-                        <span className="sm">
-                          {new Set(ints.map((i) => i.personId)).size} {new Set(ints.map((i) => i.personId)).size === 1 ? "person" : "people"} contacted
-                        </span>
-                        {due && <span className={`flag${due.followUpDue! < today ? " over" : ""}`}>Follow-up {due.followUpDue! < today ? "overdue" : "due " + fmtDate(due.followUpDue!, { weekday: "short" })}</span>}
-                      </button>
-                      {awaiting && (
-                        <button
-                          className="btn ghost sm preply"
-                          onClick={() => {
-                            logInteraction({ personId: awaiting.id, companyId: c.id, type: "Reply", via: "Logged manually" });
-                            if (due) updateInteraction(due.id, { followUpDue: null });
-                            toast(`Reply from ${awaiting.name.split(" ")[0]} logged. ${c.name} moved to In conversation.`);
-                          }}
-                        >
-                          + {awaiting.name.split(" ")[0]} replied
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
-                {items.length === 0 && <span className="small muted" style={{ padding: "4px 6px" }}>None yet</span>}
-              </section>
-            );
-          })}
-        </div>
-      )}
-
-      {sel && <CompanyDetail key={sel.companyId} companyId={sel.companyId} stage={sel.stage} onClose={() => select(null)} openPerson={openPerson} weekEnd={weekEnd} />}
     </>
   );
 }
 
-function CompanyDetail({ companyId, stage, onClose, openPerson, weekEnd }: { companyId: string; stage: PipelineStage; onClose: () => void; openPerson: (id: string) => void; weekEnd: string }) {
-  const { db, profile, myInteractions, setStage, toggleSave, logInteraction, updateInteraction, deleteInteraction } = useBridge();
-  const toast = useToast();
-  const today = todayISO();
-  const company = (id: string) => db.companies.find((c) => c.id === id)!;
-  const person = (id: string) => db.people.find((p) => p.id === id);
-  const c = company(companyId);
-  const ints = myInteractions.filter((i) => i.companyId === c.id).sort((a, b) => b.date.localeCompare(a.date));
-  const cards = peopleCards(c.id, profile, db);
-  const contacted = new Set(ints.map((i) => i.personId));
-  const peopleHere = peopleAt(c.id, db).map((x) => x.person);
-  const [type, setType] = useState<InteractionType>("Message sent");
-  const [pid, setPid] = useState(cards[0]?.person.id ?? peopleHere[0]?.id ?? "");
-  const [date, setDate] = useState(today);
-  const [due, setDue] = useState("");
-  const [note, setNote] = useState("");
-
+function PersonLine({
+  row,
+  companyId,
+  onOpen,
+  onStage,
+  onNote,
+  onDue,
+  onLog,
+}: {
+  row: PersonRow;
+  companyId: string;
+  onOpen: () => void;
+  onStage: (s: ContactStage | null) => void;
+  onNote: (n: string) => void;
+  onDue: (d: string) => void;
+  onLog: (t: "Reply" | "Coffee chat") => void;
+}) {
+  const { db, profile } = useBridge();
+  const person = db.people.find((x) => x.id === row.personId);
+  const position = db.positions.find((x) => x.personId === row.personId && x.companyId === companyId) ?? db.positions.find((x) => x.personId === row.personId);
+  const [note, setNote] = useState(row.note);
+  useEffect(() => setNote(row.note), [row.note]);
+  if (!person || !position) {
+    return (
+      <div className="psr" role="row">
+        <span role="cell" className="small muted">
+          Someone who has since left Bridge
+        </span>
+      </div>
+    );
+  }
+  const tie = tieFor(person, position, profile, db.affiliations);
   return (
-    <section className="panel pdetail" aria-labelledby="h-detail">
-      <header style={{ display: "flex", gap: 14, alignItems: "flex-start", flexWrap: "wrap", marginBottom: 16 }}>
-        <CompanyLogo name={c.name} />
-        <div style={{ flex: 1, minWidth: 200 }}>
-          <h2 id="h-detail" style={{ fontSize: 22 }}>
-            {c.name}
-          </h2>
-          <div className="small muted">
-            {c.stage} · {c.oneLiner}
-          </div>
-        </div>
-        <label className="field" style={{ minWidth: 180 }}>
-          <span className="small">Stage</span>
-          <select className="select" value={stage} onChange={(e) => setStage(c.id, e.target.value as PipelineStage)}>
-            {PIPELINE_STAGES.map((s) => (
-              <option key={s}>{s}</option>
-            ))}
-          </select>
-        </label>
-        <div style={{ display: "flex", gap: 6, alignSelf: "flex-end" }}>
-          <Link to={`/companies/${c.id}`} className="btn ghost sm">
-            Company page
-          </Link>
-          <button
-            className="btn ghost sm"
-            onClick={() => {
-              if (confirm(`Remove ${c.name} from your pipeline? Your logged interactions stay.`)) {
-                toggleSave(c.id);
-                onClose();
-              }
-            }}
-          >
-            Remove
+    <div className="psr" role="row">
+      <span role="cell" className="ps-person">
+        <Avatar name={person.name} tone={tieClass(tie)} />
+        <span style={{ minWidth: 0 }}>
+          <button className="linkbtn pname" onClick={onOpen}>
+            {person.name}
           </button>
-        </div>
-      </header>
-
-      <div className="grid2">
-        <div>
-          <div className="sec-title">People</div>
-          {cards.length === 0 && <p className="small muted">No CBS people listed here yet.</p>}
-          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            {[...cards]
-              .sort((a, b) => Number(contacted.has(b.person.id)) - Number(contacted.has(a.person.id)))
-              .map((p) => {
-                const last = ints.find((i) => i.personId === p.person.id);
-                return (
-                  <div key={p.person.id} className="card" style={{ padding: "10px 12px", display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-                    <div style={{ flex: 1, minWidth: 160 }}>
-                      <b>{p.person.name}</b> <span className="small muted">· {p.position.title}</span>
-                      <div className="small" style={{ color: last ? "var(--good)" : "var(--muted)" }}>
-                        {last ? `${last.type} ${relDays(last.date)}` : "Not contacted yet"}
-                      </div>
-                    </div>
-                    <TiePill tie={p.tie} />
-                    <button className="btn sm" onClick={() => openPerson(p.person.id)}>
-                      {last ? "Open" : "Draft"}
-                    </button>
-                  </div>
-                );
-              })}
-          </div>
-        </div>
-
-        <div>
-          <div className="sec-title">Log an interaction</div>
-          <form
-            style={{ display: "flex", flexDirection: "column", gap: 10 }}
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!pid) return;
-              logInteraction({ personId: pid, companyId: c.id, type, via: "Logged manually", date, followUpDue: due || null, note: note.trim() });
-              setNote("");
-              setDue("");
-              toast(`${type} logged`);
-            }}
-          >
-            <div className="row">
-              <label className="field">
-                <span className="small">What happened</span>
-                <select className="select" value={type} onChange={(e) => setType(e.target.value as InteractionType)}>
-                  {INTERACTION_TYPES.map((t) => (
-                    <option key={t}>{t}</option>
-                  ))}
-                </select>
-              </label>
-              <label className="field">
-                <span className="small">With</span>
-                <select className="select" value={pid} onChange={(e) => setPid(e.target.value)}>
-                  {peopleHere.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-            <div className="row">
-              <label className="field">
-                <span className="small">Date</span>
-                <input type="date" className="input" value={date} max={today} onChange={(e) => setDate(e.target.value)} />
-              </label>
-              <label className="field">
-                <span className="small">Follow-up due (optional)</span>
-                <input type="date" className="input" value={due} min={today} onChange={(e) => setDue(e.target.value)} />
-              </label>
-            </div>
-            <label className="field">
-              <span className="small">Note (optional)</span>
-              <input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Suggested I talk to the Head of Ops" />
-            </label>
-            <button className="btn" type="submit" style={{ alignSelf: "flex-start" }} disabled={!pid}>
-              Log it
-            </button>
-          </form>
-        </div>
-      </div>
-
-      <div style={{ marginTop: 20 }}>
-        <div className="sec-title">Interaction log</div>
-        {ints.length ? (
-          <div className="tablewrap">
-            <table className="log">
-              <thead>
-                <tr>
-                  <th>Type</th>
-                  <th>Date</th>
-                  <th>Person</th>
-                  <th>Note</th>
-                  <th>Follow-up due</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {ints.map((i) => (
-                  <tr key={i.id} className={i.followUpDue && i.followUpDue <= weekEnd ? "dueweek" : ""}>
-                    <td>
-                      <b>{i.type}</b>
-                      <div className="small muted">{i.capturedVia === "Mark as sent button" ? "Mark as sent" : "Logged"}</div>
-                    </td>
-                    <td className="nowrap">{fmtDate(i.date, { month: "short", day: "numeric" })}</td>
-                    <td>{person(i.personId)?.name}</td>
-                    <td className="small">{i.note || <span className="muted">–</span>}</td>
-                    <td>
-                      <input
-                        type="date"
-                        className="input"
-                        style={{ width: 150, padding: "5px 8px" }}
-                        value={i.followUpDue ?? ""}
-                        onChange={(e) => updateInteraction(i.id, { followUpDue: e.target.value || null })}
-                        aria-label="Follow-up due date"
-                      />
-                    </td>
-                    <td>
-                      <button className="iconbtn" aria-label="Delete this entry" onClick={() => deleteInteraction(i.id)}>
-                        {Icon.x()}
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <span className="small muted ps-title">{displayTitle(person, position)}</span>
+        </span>
+        <TiePill tie={tie} />
+      </span>
+      <span role="cell">
+        <select
+          className={`stsel ${STAGE_CLASS[row.stage]}`}
+          value={row.stage}
+          aria-label={`Stage for ${person.name}`}
+          title={row.auto ? "Set from what you logged" : "Set by you"}
+          onChange={(e) => onStage(e.target.value as ContactStage)}
+        >
+          {CONTACT_STAGES.map((s) => (
+            <option key={s} value={s}>
+              {s}
+            </option>
+          ))}
+        </select>
+      </span>
+      <span role="cell" className="small">
+        {row.lastTouch ? (
+          <>
+            {row.lastTouch.type} <span className="muted">· {relDays(row.lastTouch.date)}</span>
+          </>
         ) : (
-          <p className="small muted">No interactions yet.</p>
+          <span className="muted">—</span>
         )}
-      </div>
-    </section>
+      </span>
+      <span role="cell">
+        {row.dueOn ? (
+          <input type="date" className="input pdate" value={row.dueOn.followUpDue ?? ""} onChange={(e) => onDue(e.target.value)} aria-label={`Follow-up date for ${person.name}`} />
+        ) : (
+          <span className="small muted">{row.stage === "Reached out" ? "None set" : "—"}</span>
+        )}
+      </span>
+      <span role="cell">
+        <textarea
+          className="pnote"
+          rows={1}
+          placeholder="Add a note…"
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          onBlur={() => note !== row.note && onNote(note)}
+          aria-label={`Notes on ${person.name}`}
+        />
+      </span>
+      <span role="cell" className="ps-log">
+        {row.stage === "Reached out" && (
+          <button className="btn ghost sm" onClick={() => onLog("Reply")}>
+            Log reply
+          </button>
+        )}
+        {row.stage === "Has responded" && (
+          <button className="btn ghost sm" onClick={() => onLog("Coffee chat")}>
+            Log chat
+          </button>
+        )}
+      </span>
+    </div>
   );
 }

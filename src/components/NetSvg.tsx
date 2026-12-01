@@ -10,9 +10,11 @@ export interface PeerNode {
 }
 export interface NetGroup {
   c: Company;
-  cards: PersonCardData[];
+  cards: PersonCardData[]; // drawn on the map (the warmest few)
+  allCards: PersonCardData[]; // everyone at this strength, for the side panel
   peers: PeerNode[];
   roles: number; // live roles in the student's functions
+  cbs: number; // CBS people and speakers at the company: sets the bubble size
 }
 
 /** Rings by tie strength: the closer a person sits to you, the stronger the tie. Classmates sit on the warm ring. */
@@ -51,6 +53,7 @@ export function NetSvg({
   const cx = W / 2;
   const cy = H / 2;
   const R = compact ? 300 : 360;
+  const nodeR = 13;
   const slice = (2 * Math.PI) / N;
   const key = (e: React.KeyboardEvent, fn: () => void) => {
     if (e.key === "Enter" || e.key === " ") {
@@ -129,7 +132,8 @@ export function NetSvg({
         const isActive = active === g.c.id;
         const state = active ? (isActive ? " on" : " off") : "";
         const anchor = co > 0.25 ? "start" : co < -0.25 ? "end" : "middle";
-        const size = 17 + Math.min(10, g.roles * 0.8);
+        // Bubble size = how many CBS people work there (capped so one giant doesn't swamp the ring).
+        const size = 15 + Math.min(13, g.cbs * 1.6);
         const lx = sx + (size + 9) * co;
         const ly = sy + (size + 9) * si + (anchor === "middle" ? (si < 0 ? -6 : 14) : 4);
         const hue = hueOf(g.c.name);
@@ -149,7 +153,7 @@ export function NetSvg({
                   onMouseLeave={() => setHover(null)}
                 >
                   <title>{`${n.peer.name}, classmate: ${n.peer.title}`}</title>
-                  <rect x={n.x - 12} y={n.y - 12} width={24} height={24} rx={7} />
+                  <rect x={n.x - nodeR + 1} y={n.y - nodeR + 1} width={(nodeR - 1) * 2} height={(nodeR - 1) * 2} rx={7} />
                   <text x={n.x} y={n.y + 3.8}>
                     {initials(n.peer.name)}
                   </text>
@@ -167,7 +171,7 @@ export function NetSvg({
                   onMouseLeave={() => setHover(null)}
                 >
                   <title>{`${n.p.person.name}, ${n.p.person.currentTitle || n.p.position.title}. ${n.p.tie.reasons[0]?.text ?? ""}`}</title>
-                  <circle cx={n.x} cy={n.y} r={13} />
+                  <circle cx={n.x} cy={n.y} r={nodeR} />
                   <text x={n.x} y={n.y + 3.8}>
                     {initials(n.p.person.name)}
                   </text>
@@ -178,7 +182,7 @@ export function NetSvg({
               className={`n s${savedIds.has(g.c.id) ? " saved" : ""}`}
               tabIndex={0}
               role="button"
-              aria-label={`${g.c.name}, ${placed.length} ${placed.length === 1 ? "path" : "paths"}`}
+              aria-label={`${g.c.name}, ${g.cbs} CBS ${g.cbs === 1 ? "person" : "people"}`}
               onClick={() => onCompany?.(g.c.id)}
               onKeyDown={(e) => key(e, () => onCompany?.(g.c.id))}
               onMouseEnter={() => setHover(g.c.id)}
@@ -229,7 +233,7 @@ export function TieLegend({ showNodes = true }: { showNodes?: boolean }) {
           </div>
           <div>
             <i className="cs" />
-            In your pipeline (larger = more roles for you)
+            Company (larger = more CBS people there; ♥ ring = in your pipeline)
           </div>
         </>
       )}

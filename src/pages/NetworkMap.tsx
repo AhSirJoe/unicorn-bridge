@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useBridge } from "../lib/store";
 import {displayTitle, roundDateLabel, TIE_RULE, type PersonCardData} from "../lib/compute";
 import { mapGroups } from "../lib/match";
+import { fnShort } from "../data/helpers";
 import { TiePill } from "../components/ui";
 import { NetSvg, TieLegend } from "../components/NetSvg";
 
@@ -13,16 +14,19 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 /** Requirement 6: you at the center, the CBS people you can reach, and the companies they open. */
 export default function NetworkMap() {
   const { db, profile, mySaved } = useBridge();
+  const fns = (profile?.targetFunctions ?? []).map(fnShort);
   const [params, setParams] = useSearchParams();
-  const [scope, setScope] = useState<"hiring" | "all" | "pipeline">((params.get("scope") as "hiring" | "all" | "pipeline") ?? "hiring");
+  const [scope, setScope] = useState<"hiring" | "pipeline">(params.get("scope") === "pipeline" ? "pipeline" : "hiring");
   const [minStrength, setMin] = useState<1 | 2 | 3>(params.get("min") === "1" ? 1 : params.get("min") === "3" ? 3 : 2);
   const [sel, setSel] = useState<string | null>(null);
 
   const savedIds = useMemo(() => new Set(mySaved.map((s) => s.companyId)), [mySaved]);
-  const groups = useMemo(
-    () => mapGroups(db, profile, { minStrength, onlyIds: scope === "pipeline" ? savedIds : undefined, hiringOnly: scope === "hiring", limit: 16 }),
+  // The map stays readable at 16 companies; the count of all matches is stated above it.
+  const allGroups = useMemo(
+    () => mapGroups(db, profile, { minStrength, onlyIds: scope === "pipeline" ? savedIds : undefined, hiringOnly: scope === "hiring" }),
     [db, profile, scope, minStrength, savedIds]
   );
+  const groups = allGroups.slice(0, 16);
 
   const openPerson = (id: string) => {
     const next = new URLSearchParams(params);
@@ -30,7 +34,7 @@ export default function NetworkMap() {
     setParams(next);
   };
 
-  const all = groups.flatMap((g) => g.cards.map((p) => ({ ...p, company: g.c })));
+  const all = groups.flatMap((g) => g.allCards.map((p) => ({ ...p, company: g.c })));
   const peers = groups.reduce((n, g) => n + g.peers.length, 0);
   const counts = { Strong: all.filter((p) => p.tie.label === "Strong").length, Warm: all.filter((p) => p.tie.label === "Warm").length, Light: all.filter((p) => p.tie.label === "Light").length };
   const top = [...all].sort((a, b) => b.tie.strength - a.tie.strength || Number(a.busy) - Number(b.busy)).slice(0, 5);
@@ -41,7 +45,7 @@ export default function NetworkMap() {
       <div className="page-head">
         <div>
           <h1>Your network map</h1>
-          <p>You're in the center. The closer a person sits, the stronger your tie. The outer ring is the companies they can open for you.</p>
+          <p>You're in the center. The closer a person sits, the stronger your tie. Companies sit on the outer ring; the bigger the bubble, the more CBS people work there.</p>
         </div>
       </div>
 
@@ -52,9 +56,6 @@ export default function NetworkMap() {
           </button>
           <button aria-pressed={scope === "pipeline"} onClick={() => setScope("pipeline")}>
             My pipeline ({mySaved.length})
-          </button>
-          <button aria-pressed={scope === "all"} onClick={() => setScope("all")}>
-            All companies
           </button>
         </div>
         <div className="seg" role="group" aria-label="Tie strength">
@@ -69,6 +70,12 @@ export default function NetworkMap() {
           </button>
         </div>
       </div>
+
+      <p className="small muted scope-note">
+        {scope === "hiring"
+          ? `${plural(allGroups.length, "company is", "companies are")} hiring for ${fns.join(", ") || "your target functions"} where you have a CBS tie. ${allGroups.length > groups.length ? `The map shows the ${groups.length} with your strongest ties; see every one on Companies.` : ""} Change functions in your set-up.`
+          : `Only the companies you've saved with ♥${allGroups.length > groups.length ? ` (the ${groups.length} with your strongest ties are on the map)` : ""}. Add or remove them on Companies or any company page.`}
+      </p>
 
       <div className="netgrid">
         <div className="netbox">
@@ -102,7 +109,7 @@ export default function NetworkMap() {
                   <span>{plural(selected.roles, "open role", "open roles")} in your functions</span>
                 </div>
               </div>
-              {selected.cards.length > 0 && <PathList items={selected.cards} onOpen={openPerson} />}
+              {selected.allCards.length > 0 && <PathList items={selected.allCards} onOpen={openPerson} />}
               {selected.peers.length > 0 && (
                 <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                   <div className="sec-title" style={{ margin: 0 }}>

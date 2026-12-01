@@ -2,7 +2,7 @@
 
 Your CBS way into NYC startups. (Formerly Project Bridge.) A map of New York's venture-backed startups and the CBS people who can open their doors, built for the Startup Seeker persona in the Team 12 BRD (Prompt to Product, fall 2026).
 
-This version runs on **real data**: 134 NYC companies, the CBS-affiliated people LinkedIn lists at them, speakers from CBS events, and about 1,150 live business roles pulled from each company's own job board.
+This version runs on **real data**: NYC venture-backed companies (students see those that raised $100M+; the CMC sets the bar), the CBS-affiliated people LinkedIn lists at them, speakers from CBS events, and about 1,150 live business roles pulled from each company's own job board.
 
 ## Stack
 
@@ -11,9 +11,9 @@ This version runs on **real data**: 134 NYC companies, the CBS-affiliated people
 | App | React 19 + Vite, served as static assets | `src/` |
 | API | Cloudflare Worker | `worker/` |
 | Database | Cloudflare D1 (SQLite) | `migrations/` |
-| Resumes | Cloudflare R2 (private) | `RESUMES` binding |
+| Resumes | Cloudflare R2 (private): the set-up resume and interest-list copies | `RESUMES` binding |
 | Sign-in | Cloudflare Access, one-time code to a Columbia email | Zero Trust dashboard |
-| Weekly roles refresh | Worker cron, Mondays 10:00 UTC, plus a "Refresh now" button | `worker/roles.ts` |
+| Roles refresh | Worker cron checks daily; runs on the interval the CMC sets (default weekly), plus a "Refresh now" button | `worker/roles.ts` |
 | AI | Claude, only to read titles and event descriptions (optional key) | `worker/ai.ts` |
 | Shared rules | Function taxonomy, title rules, pay and visa extraction, CSV import checks | `shared/` |
 
@@ -109,7 +109,7 @@ One-time setup (account owner):
    ```
 
 5. Sign-in: in the dashboard, Workers & Pages → unicorn-bridge → Settings → Domains & Routes → **Enable Cloudflare Access** on the workers.dev URL. Edit the policy: Include → Emails ending in `@columbia.edu` and `@gsb.columbia.edu`; login method One-time PIN. Add a second Access application for the path `/remove` and `/api/removal` with a **Bypass** policy, so people who are listed can ask to be removed without a Columbia email.
-6. Set the account-specific settings as secrets (the repo is public, so they never go in `wrangler.jsonc`): `ACCESS_TEAM_DOMAIN` (your `<team>.cloudflareaccess.com`), `ACCESS_AUD` (the Access application's audience tag, which tells the Worker a sign-in was issued for this app), `TEAM_EMAILS` (comma-separated product team and CMC emails, who see the data upload and team tools), and optionally `ANTHROPIC_API_KEY`. Use `npx wrangler secret put NAME` for each. Until they are set, every data request is refused.
+6. Set the account-specific settings as secrets (the repo is public, so they never go in `wrangler.jsonc`): `ACCESS_TEAM_DOMAIN` (your `<team>.cloudflareaccess.com`), `ACCESS_AUD` (the Access application's audience tag, which tells the Worker a sign-in was issued for this app), `TEAM_EMAILS` (comma-separated product team and CMC emails, who see the data upload and team tools; `*` makes every signed-in user an admin, so keep the Access policy narrow if you use it), and optionally `ANTHROPIC_API_KEY`. Use `npx wrangler secret put NAME` for each. Until they are set, every data request is refused.
 
 The roles refresh needs the Workers Paid plan ($5/month): the free plan allows 10 ms of CPU and 50 outside requests per run, and the refresh calls 91 job boards.
 

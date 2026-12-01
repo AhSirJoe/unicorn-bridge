@@ -4,7 +4,7 @@ import { api, useBridge, useToast } from "../lib/store";
 import DataUpload from "../components/DataUpload";
 import { CompanyLogo, Dialog } from "../components/ui";
 import { Icon } from "../components/icons";
-import { cbsLabel, displayTitle, peopleAt } from "../lib/compute";
+import { cbsLabel, displayTitle, peopleAt, relDays } from "../lib/compute";
 
 interface CmcRow {
   id: string;
@@ -17,6 +17,7 @@ interface CmcRow {
   replies30: number;
   last_outreach: string | null;
   ties: number;
+  applied: number;
 }
 interface CmcData {
   threshold: number;
@@ -26,6 +27,10 @@ interface CmcData {
   studentsSetUp: number;
   noOutreach90: number;
   demoStudents: number;
+  minRaisedMusd: number;
+  totalCompanies: number;
+  refreshEveryDays: number;
+  lastRefresh: string | null;
   rows: CmcRow[];
 }
 
@@ -38,6 +43,7 @@ export default function CmcTotals() {
   const [threshold, setThreshold] = useState<number | null>(null);
   const [editing, setEditing] = useState<CmcRow | null>(null);
   const [drafting, setDrafting] = useState<CmcRow | null>(null);
+  const [adding, setAdding] = useState(false);
   const [allAsks, setAllAsks] = useState(false);
   const load = () =>
     api<CmcData>("/api/cmc").then((x) => {
@@ -226,12 +232,10 @@ export default function CmcTotals() {
         </div>
         <div className="panel" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           <h2 style={{ fontSize: 18 }}>Keeping the data current</h2>
+          <DataSettings d={d} isTeam={isTeam} onSaved={load} onAdd={() => setAdding(true)} />
           <p className="small muted">
-            Roles refresh weekly from each company's own job board. People data is the MVP seed from public LinkedIn pages; the CMC replaces it with the official alumni and club lists using the
-            uploads below.
-          </p>
-          <p className="small muted">
-            {d.studentsSetUp} {d.studentsSetUp === 1 ? "student has" : "students have"} set up Bridge.
+            People data is the MVP seed, collected from public LinkedIn profiles; the CMC replaces it with the official alumni and club lists using the uploads below. {d.studentsSetUp}{" "}
+            {d.studentsSetUp === 1 ? "student has" : "students have"} set up Bridge.
           </p>
         </div>
       </div>
@@ -272,6 +276,7 @@ export default function CmcTotals() {
                 <th>Demand vs supply</th>
                 <th className="num">Messages (7 days)</th>
                 <th className="num">Replies (30 days)</th>
+                <th className="num" title="Students who marked a role here Applied, Interviewing or Offer">Applied</th>
               </tr>
             </thead>
             <tbody>
@@ -302,6 +307,7 @@ export default function CmcTotals() {
                   </td>
                   <td className="num">{r.messages7}</td>
                   <td className="num">{r.replies30}</td>
+                  <td className="num">{r.applied}</td>
                 </tr>
               ))}
             </tbody>
@@ -310,6 +316,7 @@ export default function CmcTotals() {
       </div>
       {editing && <EditCompany row={editing} onClose={() => setEditing(null)} onSaved={load} />}
       {drafting && <OutreachDraft row={drafting} onClose={() => setDrafting(null)} />}
+      {adding && <AddCompany onClose={() => setAdding(false)} onSaved={load} />}
     </>
   );
 }
@@ -356,6 +363,155 @@ function EditCompany({ row, onClose, onSaved }: { row: CmcRow; onClose: () => vo
           </button>
           <button type="submit" className="btn accent">
             Save
+          </button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+/** The CMC's data rules: which companies are in, how often roles refresh, and a way to add a company. */
+function DataSettings({ d, isTeam, onSaved, onAdd }: { d: CmcData; isTeam: boolean; onSaved: () => void; onAdd: () => void }) {
+  const toast = useToast();
+  const { reload } = useBridge();
+  const [bar, setBar] = useState(String(d.minRaisedMusd));
+  const [every, setEvery] = useState(d.refreshEveryDays);
+  const [running, setRunning] = useState(false);
+  const save = async () => {
+    await api("/api/team/settings", { method: "PUT", json: { minRaisedMusd: Number(bar) || 0, refreshEveryDays: every } });
+    toast(`Saved. Bridge now includes startups that raised $${Number(bar) || 0}M or more, and refreshes roles every ${every === 1 ? "day" : `${every} days`}.`);
+    onSaved();
+    reload();
+  };
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      <div className="row" style={{ alignItems: "center", gap: 8 }}>
+        <label className="small" htmlFor="bar" style={{ fontWeight: 600 }}>
+          Include startups that raised at least $
+        </label>
+        <input id="bar" type="number" min={0} step={10} className="input" style={{ width: 90 }} value={bar} onChange={(e) => setBar(e.target.value)} disabled={!isTeam} />
+        <span className="small" style={{ fontWeight: 600 }}>M</span>
+        <span className="small muted">
+          · {d.companies} of {d.totalCompanies} companies
+        </span>
+      </div>
+      <div className="row" style={{ alignItems: "center", gap: 8 }}>
+        <label className="small" htmlFor="every" style={{ fontWeight: 600 }}>
+          Refresh roles from job boards
+        </label>
+        <select id="every" className="select" style={{ width: "auto" }} value={every} onChange={(e) => setEvery(Number(e.target.value))} disabled={!isTeam}>
+          <option value={1}>Daily</option>
+          <option value={7}>Weekly</option>
+          <option value={14}>Every 2 weeks</option>
+          <option value={30}>Monthly</option>
+        </select>
+        <span className="small muted">{d.lastRefresh ? `· last ${relDays(d.lastRefresh)}` : "· not run yet"}</span>
+      </div>
+      {isTeam && (
+        <div className="row" style={{ gap: 8 }}>
+          <button className="btn sm" onClick={save}>
+            Save
+          </button>
+          <button
+            className="btn ghost sm"
+            disabled={running}
+            onClick={async () => {
+              setRunning(true);
+              try {
+                const r = await api<{ boards: number; ok: number; newRoles: number; closed: number }>("/api/team/refresh-roles", { method: "POST" });
+                toast(`Checked ${r.ok} of ${r.boards} job boards: ${r.newRoles} new roles, ${r.closed} closed.`);
+                onSaved();
+                reload();
+              } catch (e) {
+                toast((e as Error).message);
+              } finally {
+                setRunning(false);
+              }
+            }}
+          >
+            {running ? "Refreshing…" : "Refresh roles now"}
+          </button>
+          <button className="btn ghost sm" onClick={onAdd}>
+            + Add a company
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Add one company by hand. Funding figures need a source; a Greenhouse, Ashby or Lever careers link turns on live roles. */
+function AddCompany({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
+  const toast = useToast();
+  const { reload } = useBridge();
+  const [f, setF] = useState({ name: "", oneLiner: "", sector: "", stage: "", totalRaised: "", lastRoundSize: "", lastRoundDate: "", sourceUrl: "", careersUrl: "", linkedinUrl: "" });
+  const [busy, setBusy] = useState(false);
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      const r = await api<{ id: string; jobBoard: string | null }>("/api/team/companies", { method: "POST", json: f });
+      toast(r.jobBoard ? `${f.name} added. Pulling its roles from ${r.jobBoard} now.` : `${f.name} added. No supported job board found, so roles won't refresh for it.`);
+      onSaved();
+      setTimeout(reload, 4000);
+      onClose();
+    } catch (x) {
+      toast((x as Error).message);
+      setBusy(false);
+    }
+  };
+  return (
+    <Dialog title="Add a company" onClose={onClose}>
+      <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        <label className="field">
+          <span>Company name</span>
+          <input className="input" value={f.name} onChange={set("name")} required />
+        </label>
+        <label className="field">
+          <span>One-line description</span>
+          <input className="input" value={f.oneLiner} onChange={set("oneLiner")} placeholder="AI platform for…" />
+        </label>
+        <div className="grid2" style={{ gap: 10 }}>
+          <label className="field">
+            <span>Sector</span>
+            <input className="input" value={f.sector} onChange={set("sector")} placeholder="Fintech / AI" />
+          </label>
+          <label className="field">
+            <span>Latest round</span>
+            <input className="input" value={f.stage} onChange={set("stage")} placeholder="Series C" />
+          </label>
+          <label className="field">
+            <span>Total raised ($M)</span>
+            <input className="input" type="number" min={0} value={f.totalRaised} onChange={set("totalRaised")} />
+          </label>
+          <label className="field">
+            <span>Latest round size ($M) and month</span>
+            <span className="row" style={{ gap: 6 }}>
+              <input className="input" type="number" min={0} value={f.lastRoundSize} onChange={set("lastRoundSize")} style={{ width: 90 }} />
+              <input className="input" value={f.lastRoundDate} onChange={set("lastRoundDate")} placeholder="2026-11" style={{ width: 100 }} />
+            </span>
+          </label>
+        </div>
+        <label className="field">
+          <span>Source for the funding figures</span>
+          <input className="input" type="url" value={f.sourceUrl} onChange={set("sourceUrl")} placeholder="https://… (press release or article)" />
+        </label>
+        <label className="field">
+          <span>Careers page</span>
+          <input className="input" type="url" value={f.careersUrl} onChange={set("careersUrl")} placeholder="https://jobs.ashbyhq.com/…" />
+        </label>
+        <label className="field">
+          <span>LinkedIn company page (optional)</span>
+          <input className="input" type="url" value={f.linkedinUrl} onChange={set("linkedinUrl")} />
+        </label>
+        <p className="small muted">A Greenhouse, Ashby or Lever careers link turns on live roles. To add CBS people at this company, use Alumni and people in Update Bridge data.</p>
+        <div className="acts">
+          <button type="button" className="btn ghost" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="submit" className="btn accent" disabled={busy || !f.name.trim()}>
+            Add company
           </button>
         </div>
       </form>

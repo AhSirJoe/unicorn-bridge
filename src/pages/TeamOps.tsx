@@ -62,7 +62,7 @@ export default function TeamOps() {
   useEffect(() => {
     if (isTeam) load();
   }, [isTeam, load]);
-  if (!isTeam) return <Navigate to="/for-you" replace />;
+  if (!isTeam) return <Navigate to="/map" replace />;
   if (!o) return <div className="loading">Loading…</div>;
   const openFlags = o.flags.filter((f) => f.status === "Open").length + o.removals.filter((r) => r.status === "Open").length;
   const toReview = o.speakers.filter((s) => s.decision === "review" || s.decision === "add_company").length;

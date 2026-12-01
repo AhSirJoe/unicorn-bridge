@@ -21,7 +21,7 @@ const JOB_TYPES: { id: JobType; label: string; hint: string }[] = [
 
 /** Screen 1: collect what the message drafter and tie matching need. About two minutes; everything can be changed later. */
 export default function Setup() {
-  const { user, profile, saveProfile, db } = useBridge();
+  const { user, profile, saveProfile, db, setResumeOnFile } = useBridge();
   const toast = useToast();
   const nav = useNavigate();
   const editing = !!profile;
@@ -54,13 +54,14 @@ export default function Setup() {
   const missing = [!firstName.trim() && "your first name", !fns.length && "at least one function", visa === null && "visa sponsorship"].filter(Boolean) as string[];
   const addEmp = (name: string) => setEmps((s) => (s.some((e) => employerKey(e) === employerKey(name)) ? s : [...s, name.trim()]));
 
-  /** Reads the resume on the server (never stored), then adds the employers it finds; the student removes any that are wrong. */
+  /** Reads the resume on the server and keeps the file privately for interest lists; adds the employers it finds, which the student checks. */
   const readResume = async (file: File) => {
     setParsing(true);
     try {
       const form = new FormData();
       form.set("resume", file);
-      const r = await api<{ employers: { name: string; title: string; kind: string; start: string; end: string }[]; background: string; method: "ai" | "rules"; text?: string }>("/api/profile/resume", { method: "POST", body: form });
+      const r = await api<{ employers: { name: string; title: string; kind: string; start: string; end: string }[]; background: string; method: "ai" | "rules"; text?: string; stored?: { name: string; size: number } }>("/api/profile/resume", { method: "POST", body: form });
+      if (r.stored) setResumeOnFile(r.stored);
       if (r.method === "ai") {
         r.employers.forEach((e) => addEmp(e.name));
         if (!bg.trim() && r.background) setBg(r.background);
@@ -98,7 +99,7 @@ export default function Setup() {
       : `You have CBS people at ${new Set(cards.map((p) => p.position.companyId)).size} companies.`;
     toast(editing ? `Set-up saved. ${payoff}` : payoff);
     if (editing) nav(-1);
-    else nav("/for-you");
+    else nav("/map");
   };
 
   return (
@@ -111,7 +112,7 @@ export default function Setup() {
           </span>
           <span className="spacer" />
           {editing ? (
-            <Link to="/for-you" className="btn ghost sm">
+            <Link to="/map" className="btn ghost sm">
               Cancel
             </Link>
           ) : (
@@ -254,7 +255,7 @@ export default function Setup() {
 
           <div className="q">
             <span className="qlabel">Upload your resume</span>
-            <small className="muted">Bridge reads where you've worked and writes a short background for your messages. You check everything before it's saved.</small>
+            <small className="muted">Bridge reads where you've worked and writes a short background for your messages. You check everything before it's saved. The file is kept privately so you can reuse it when you join a company's interest list.</small>
             <div className={`drop${parsed ? " has" : ""}`}>
               {parsing ? (
                 <b>Reading your resume…</b>
@@ -274,10 +275,32 @@ export default function Setup() {
                     Upload a different file
                   </button>
                 </>
+              ) : user?.resumeName ? (
+                <>
+                  <b>
+                    {Icon.check()} On file: {user.resumeName}
+                  </b>
+                  <span className="small muted">Used when you join an interest list. Only the Bridge team can open it, and only to share it with a company you chose.</span>
+                  <span style={{ display: "flex", gap: 12 }}>
+                    <button type="button" className="linkbtn small" onClick={() => fileRef.current?.click()}>
+                      Replace it
+                    </button>
+                    <button
+                      type="button"
+                      className="linkbtn small"
+                      onClick={async () => {
+                        await api("/api/profile/resume", { method: "DELETE" });
+                        setResumeOnFile(null);
+                      }}
+                    >
+                      Remove it
+                    </button>
+                  </span>
+                </>
               ) : (
                 <>
                   <b>PDF or Word, up to 5 MB</b>
-                  <span className="small muted">Read once to fill in your set-up, then discarded. The file is not stored.</span>
+                  <span className="small muted">Kept privately for your interest lists. Remove it anytime.</span>
                   <button type="button" className="btn ghost sm" onClick={() => fileRef.current?.click()}>
                     Choose file
                   </button>

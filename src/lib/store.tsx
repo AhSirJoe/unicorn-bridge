@@ -7,6 +7,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import type {
   Affiliation,
   Company,
+  Contact,
+  ContactStage,
   CompanyEngagement,
   Flag,
   FlagStatus,
@@ -20,6 +22,8 @@ import type {
   Position,
   Profile,
   Role,
+  RoleStatus,
+  RoleTrack,
   Saved,
   User,
 } from "../data/types";
@@ -50,6 +54,8 @@ interface DataResponse extends Omit<Db, "busy"> {
   interactions: Interaction[];
   interest: InterestEntry[];
   flags: Flag[];
+  contacts: Contact[];
+  roleTracks: RoleTrack[];
 }
 
 export async function api<T = unknown>(path: string, init: RequestInit & { json?: unknown } = {}): Promise<T> {
@@ -85,6 +91,8 @@ function useBridgeState() {
   const [myInteractions, setInteractions] = useState<Interaction[]>([]);
   const [interest, setInterest] = useState<InterestEntry[]>([]);
   const [myFlags, setFlags] = useState<Flag[]>([]);
+  const [contacts, setContacts] = useState<Contact[]>([]);
+  const [roleTracks, setRoleTracks] = useState<RoleTrack[]>([]);
 
   const load = useCallback(async () => {
     try {
@@ -107,6 +115,8 @@ function useBridgeState() {
       setInteractions(d.interactions);
       setInterest(d.interest);
       setFlags(d.flags);
+      setContacts(d.contacts ?? []);
+      setRoleTracks(d.roleTracks ?? []);
       setStatus("ready");
       setError(null);
     } catch (e) {
@@ -222,22 +232,55 @@ function useBridgeState() {
     [sync]
   );
 
+  /* ---------- Pipeline table ---------- */
+  /** Override a person's stage (null = follow the log) or save a note. */
+  const setContact = useCallback(
+    (personId: string, companyId: string, patch: { stage?: ContactStage | null; note?: string }) => {
+      const at = now();
+      setContacts((xs) => {
+        const cur = xs.find((x) => x.personId === personId);
+        const next: Contact = { personId, companyId, stage: cur?.stage ?? null, note: cur?.note ?? "", ...patch, updatedAt: at };
+        return cur ? xs.map((x) => (x.personId === personId ? next : x)) : [...xs, next];
+      });
+      sync(api(`/api/contacts/${encodeURIComponent(personId)}`, { method: "PUT", json: { companyId, ...patch } }));
+    },
+    [sync]
+  );
+  /** Track a role at a company with a status, or stop tracking it (status null). */
+  const setRoleStatus = useCallback(
+    (companyId: string, roleId: string, roleTitle: string, status: RoleStatus | null) => {
+      setRoleTracks((xs) => {
+        const rest = xs.filter((x) => x.roleId !== roleId);
+        return status ? [...rest, { companyId, roleId, roleTitle, status, updatedAt: now() }] : rest;
+      });
+      sync(api("/api/roletrack", { method: "PUT", json: { companyId, roleId, roleTitle, status } }));
+    },
+    [sync]
+  );
+
   /* ---------- Interest list ---------- */
   const myInterest = useCallback((companyId: string) => interest.find((e) => e.companyId === companyId && !e.removed) ?? null, [interest]);
   const joinInterest = useCallback(
-    async (companyId: string, resume: File | null) => {
+    async (companyId: string, resume: File | null, useStored = false) => {
       const form = new FormData();
       form.set("companyId", companyId);
       form.set("consent", "true");
-      if (resume) form.set("resume", resume);
+      if (useStored) form.set("useStored", "true");
+      else if (resume) form.set("resume", resume);
       await api("/api/interest", { method: "POST", body: form });
+      const name = useStored ? (user?.resumeName ?? "") : (resume?.name ?? "");
+      const size = useStored ? (user?.resumeSize ?? 0) : (resume?.size ?? 0);
       setInterest((xs) => [
         ...xs.map((x) => (x.companyId === companyId && !x.removed ? { ...x, removed: now() } : x)),
-        { id: uid("il"), companyId, resumeName: resume?.name ?? "", resumeSize: resume?.size ?? 0, consentToShare: true, joined: now(), removed: null },
+        { id: uid("il"), companyId, resumeName: name, resumeSize: size, consentToShare: true, joined: now(), removed: null },
       ]);
     },
-    []
+    [user]
   );
+  /** Set-up keeps the uploaded resume on file; this mirrors it (or its removal) in the session. */
+  const setResumeOnFile = useCallback((r: { name: string; size: number } | null) => {
+    setUser((u) => (u ? { ...u, resumeName: r?.name ?? null, resumeSize: r?.size ?? 0 } : u));
+  }, []);
   const leaveInterest = useCallback(
     (companyId: string) => {
       setInterest((xs) => xs.map((x) => (x.companyId === companyId && !x.removed ? { ...x, removed: now() } : x)));
@@ -264,9 +307,9 @@ function useBridgeState() {
       status, error, authMode, user, isTeam, profile, db, reload: load, clearError: () => setError(null),
       requestCode, verifyCode, signOut, saveProfile,
       mySaved, savedFor, toggleSave, setStage, logInteraction, updateInteraction, deleteInteraction,
-      myInterest, joinInterest, leaveInterest, addFlag, setFlagStatus, recordEvent, myFlags, myInteractions,
+      contacts, roleTracks, setContact, setRoleStatus, myInterest, joinInterest, setResumeOnFile, leaveInterest, addFlag, setFlagStatus, recordEvent, myFlags, myInteractions,
     }),
-    [status, error, authMode, user, isTeam, profile, db, load, requestCode, verifyCode, signOut, saveProfile, mySaved, savedFor, toggleSave, setStage, logInteraction, updateInteraction, deleteInteraction, myInterest, joinInterest, leaveInterest, addFlag, setFlagStatus, recordEvent, myFlags, myInteractions]
+    [status, error, authMode, user, isTeam, profile, db, load, requestCode, verifyCode, signOut, saveProfile, mySaved, savedFor, toggleSave, setStage, logInteraction, updateInteraction, deleteInteraction, contacts, roleTracks, setContact, setRoleStatus, myInterest, joinInterest, setResumeOnFile, leaveInterest, addFlag, setFlagStatus, recordEvent, myFlags, myInteractions]
   );
   return value;
 }

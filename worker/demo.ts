@@ -33,6 +33,7 @@ export async function seedDemoActivity(env: Env, students = 60) {
     return companies[companies.length - 1];
   };
   const people = (await env.DB.prepare("SELECT person_id, company_id FROM position WHERE card_kind IN ('cbs','speaker')").all<{ person_id: string; company_id: string }>()).results;
+  const openRoles = (await env.DB.prepare("SELECT id, company_id, title_as_posted FROM role WHERE business = 1 AND closed_at IS NULL").all<{ id: string; company_id: string; title_as_posted: string }>()).results;
   const now = Date.now();
   const at = (daysAgo: number) => new Date(now - daysAgo * 864e5 - Math.floor(r() * 8) * 36e5).toISOString();
   const stmts: D1PreparedStatement[] = [];
@@ -51,6 +52,13 @@ export async function seedDemoActivity(env: Env, students = 60) {
       const stage = STAGES[Math.floor(r() * STAGES.length)];
       stmts.push(env.DB.prepare("INSERT INTO saved (id, user_id, company_id, stage, date_saved, stage_changed) VALUES (?, ?, ?, ?, ?, ?)").bind(`${uid}-sv-${cid}`, uid, cid, stage, at(15 + Math.floor(r() * 15)), at(Math.floor(r() * 14))));
       if (r() < 0.5) stmts.push(env.DB.prepare("INSERT INTO interest (id, user_id, company_id, resume_name, consent, joined) VALUES (?, ?, ?, 'resume.pdf', 1, ?)").bind(`${uid}-il-${cid}`, uid, cid, at(Math.floor(r() * 25))));
+      // Roles they track at this company: most stop at Interested; Applied students have applied, a few went further.
+      const roles = openRoles.filter((x) => x.company_id === cid);
+      if (roles.length && (stage === "Applied" || r() < 0.3)) {
+        const role = roles[Math.floor(r() * roles.length)];
+        const status = stage === "Applied" ? (r() < 0.25 ? "Interviewing" : "Applied") : "Interested";
+        stmts.push(env.DB.prepare("INSERT OR IGNORE INTO role_track (user_id, company_id, role_id, role_title, status, updated_at) VALUES (?, ?, ?, ?, ?, ?)").bind(uid, cid, role.id, role.title_as_posted.trim().slice(0, 200), status, at(Math.floor(r() * 10))));
+      }
       const here = people.filter((p) => p.company_id === cid);
       if (stage !== "Saved" && here.length) {
         const p = here[Math.floor(r() * here.length)];
@@ -73,6 +81,8 @@ export async function clearDemoActivity(env: Env) {
     env.DB.prepare("DELETE FROM saved WHERE user_id LIKE ?").bind(like),
     env.DB.prepare("DELETE FROM interest WHERE user_id LIKE ?").bind(like),
     env.DB.prepare("DELETE FROM usage_event WHERE user_id LIKE ?").bind(like),
+    env.DB.prepare("DELETE FROM role_track WHERE user_id LIKE ?").bind(like),
+    env.DB.prepare("DELETE FROM contact WHERE user_id LIKE ?").bind(like),
     env.DB.prepare("DELETE FROM profile WHERE user_id LIKE ?").bind(like),
     env.DB.prepare("DELETE FROM app_user WHERE id LIKE ?").bind(like),
   ]);

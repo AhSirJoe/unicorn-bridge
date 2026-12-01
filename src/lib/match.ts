@@ -106,7 +106,7 @@ export function forYou(rows: CompanyRow[], profile: Profile | null): Door[] {
 }
 
 /** Companies with a path for this student, as map groups. Ordered by the student's own tie strength (never shown to anyone else). */
-export function mapGroups(db: Db, profile: Profile | null, opts: { minStrength: number; onlyIds?: Set<string>; hiringOnly?: boolean; limit: number; perCompany?: number }): NetGroup[] {
+export function mapGroups(db: Db, profile: Profile | null, opts: { minStrength: number; onlyIds?: Set<string>; hiringOnly?: boolean; limit?: number; perCompany?: number }): NetGroup[] {
   return companyRows(db, profile)
     .filter((r) => !opts.onlyIds || opts.onlyIds.has(r.c.id))
     .filter((r) => !opts.hiringOnly || r.targetRoles.length > 0)
@@ -115,9 +115,12 @@ export function mapGroups(db: Db, profile: Profile | null, opts: { minStrength: 
         ...peopleAt(r.c.id, db, ["peer"]).map(({ person, position }) => ({ key: person.id, name: person.name, title: displayTitle(person, position), personId: person.id })),
         ...peersAt(r.c, db.peers).map((p) => ({ key: p.userId, name: p.name, title: `Worked at ${r.c.name}` })),
       ];
-      return { c: r.c, cards: r.cards.filter((p) => p.tie.strength >= opts.minStrength).slice(0, opts.perCompany ?? 5), peers: peerNodes, roles: r.targetRoles.length };
+      const cards = r.cards.filter((p) => p.tie.strength >= opts.minStrength);
+      return { c: r.c, cards, allCards: cards, peers: peerNodes, roles: r.targetRoles.length, cbs: r.ties };
     })
     .filter((g) => g.cards.length || g.peers.length)
     .sort((a, b) => (b.cards[0]?.tie.strength ?? 2) - (a.cards[0]?.tie.strength ?? 2) || b.cards.length + b.peers.length - (a.cards.length + a.peers.length) || a.c.name.localeCompare(b.c.name))
-    .slice(0, opts.limit);
+    .slice(0, opts.limit ?? Infinity)
+    // The canvas shows the warmest few people per company; the side panel lists everyone.
+    .map((g) => ({ ...g, cards: g.cards.slice(0, opts.perCompany ?? 5) }));
 }

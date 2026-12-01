@@ -84,6 +84,14 @@ export default function Directory() {
 
   const filters = (
     <>
+      <div className="filters-top">
+        <span className="sec-title" style={{ margin: 0 }}>
+          Filters{nFilters > 0 ? ` · ${nFilters}` : ""}
+        </span>
+        <button className="linkbtn small" onClick={clearAll} disabled={nFilters === 0}>
+          Clear all
+        </button>
+      </div>
       <div className="grp">
         <div className="sec-title" style={{ margin: 0 }}>
           Function hired
@@ -171,11 +179,6 @@ export default function Directory() {
         </div>
         <span className="small muted">Round names can mislead: some seed rounds value a company at $1B+. Total raised is the better signal.</span>
       </div>
-      {nFilters > 0 && (
-        <button className="btn ghost sm" style={{ alignSelf: "flex-start" }} onClick={clearAll}>
-          Clear all filters
-        </button>
-      )}
     </>
   );
 

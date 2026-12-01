@@ -57,10 +57,20 @@ export default {
     }
     return err(404, "Not found");
   },
+  // The cron fires daily; the refresh runs only when the CMC's chosen interval has passed.
   async scheduled(_event: ScheduledController, env: Env, exec: ExecutionContext) {
-    exec.waitUntil(refreshRoles(env).then((s) => console.log("Weekly roles refresh", JSON.stringify(s))));
+    const every = Number((await env.DB.prepare("SELECT value FROM setting WHERE key = 'refresh_every_days'").first<{ value: string }>())?.value ?? 7);
+    const last = (await env.DB.prepare("SELECT finished_at FROM refresh_run WHERE kind = 'roles' AND finished_at IS NOT NULL ORDER BY finished_at DESC LIMIT 1").first<{ finished_at: string }>())?.finished_at;
+    if (last && Date.now() - new Date(last).getTime() < every * 864e5 - 36e5) return;
+    exec.waitUntil(refreshRoles(env).then((s) => console.log("Scheduled roles refresh", JSON.stringify(s))));
   },
 } satisfies ExportedHandler<Env>;
+
+/** The CMC's inclusion bar for companies: total raised, in $M (default $100M). */
+async function minRaisedMusd(env: Env) {
+  const v = (await env.DB.prepare("SELECT value FROM setting WHERE key = 'min_raised_musd'").first<{ value: string }>())?.value;
+  return v === undefined ? 100 : Number(v) || 0;
+}
 
 /* ---------- Session ---------- */
 async function userFor(env: Env, email: string) {
@@ -70,12 +80,12 @@ async function userFor(env: Env, email: string) {
     await env.DB.prepare("INSERT INTO app_user (id, email, created_at) VALUES (?, ?, ?)").bind(id, email, nowIso()).run();
     u = { id, email, first_name: "", last_name: "", created_at: nowIso() };
   }
-  return { id: u.id, email: u.email, firstName: u.first_name, lastName: u.last_name, createdAt: u.created_at };
+  return { id: u.id, email: u.email, firstName: u.first_name, lastName: u.last_name, createdAt: u.created_at, resumeName: u.resume_name || null, resumeSize: Number(u.resume_size) || 0, resumeKey: u.resume_key || null };
 }
 
 on("GET", "/api/session", async ({ env, who }) => {
   if (!who) return json({ user: null, authMode: env.AUTH_MODE });
-  const user = await userFor(env, who.email);
+  const user = { ...(await userFor(env, who.email)), resumeKey: undefined }; // the storage key stays server-side
   return json({ user, isTeam: who.isTeam, authMode: env.AUTH_MODE });
 }, "public");
 
@@ -107,8 +117,10 @@ on("GET", "/api/data", async ({ env, who }) => {
   const threshold = Number((await env.DB.prepare("SELECT value FROM setting WHERE key = 'busy_threshold'").first<{ value: string }>())?.value ?? 5);
   const week = new Date(Date.now() - 7 * 864e5).toISOString();
   const month = new Date(Date.now() - 30 * 864e5).toISOString();
-  const [companies, roles, people, positions, affiliations, busy, replies, peers, profile, saved, mine, interest, flags, lastRun, engagements] = await env.DB.batch<Record<string, unknown>>([
-    env.DB.prepare("SELECT * FROM company ORDER BY name"),
+  const minRaised = await minRaisedMusd(env);
+  const [companies, roles, people, positions, affiliations, busy, replies, peers, profile, saved, mine, interest, flags, lastRun, engagements, contacts, roleTracks] = await env.DB.batch<Record<string, unknown>>([
+    // The CMC's inclusion bar (total raised). A company with no reported total stays in: someone added it on purpose.
+    env.DB.prepare("SELECT * FROM company WHERE total_raised_musd IS NULL OR total_raised_musd >= ? ORDER BY name").bind(minRaised),
     env.DB.prepare("SELECT id, company_id, title_as_posted, function, job_type, seniority, location, pay_stated, pay_evidence, visa_stated, visa_evidence, posting_url, posted_date, source, first_seen, last_verified FROM role WHERE business = 1 AND closed_at IS NULL"),
     env.DB.prepare(
       `SELECT DISTINCT p.id, p.name, p.linkedin_url, p.headline, p.cbs_program, p.cbs_class_year, p.profile_checked, p.current_title, p.start_month, p.location, p.past_employers, p.function, p.source, p.source_url, p.last_verified
@@ -134,10 +146,21 @@ on("GET", "/api/data", async ({ env, who }) => {
     env.DB.prepare("SELECT * FROM flag WHERE user_id = ?").bind(me.id),
     env.DB.prepare("SELECT finished_at, status FROM refresh_run WHERE kind = 'roles' AND finished_at IS NOT NULL ORDER BY finished_at DESC LIMIT 1"),
     env.DB.prepare("SELECT * FROM company_engagement ORDER BY academic_year DESC, event_date DESC"),
+    env.DB.prepare("SELECT * FROM contact WHERE user_id = ?").bind(me.id),
+    env.DB.prepare("SELECT * FROM role_track WHERE user_id = ?").bind(me.id),
   ]);
+  // Everything else follows the companies in scope.
+  const inScope = new Set(companies.results.map((c) => c.id as string));
+  const keep = <T extends Record<string, unknown>>(rows: T[]) => rows.filter((r) => inScope.has(r.company_id as string));
+  roles.results = keep(roles.results);
+  positions.results = keep(positions.results);
+  const visiblePeople = new Set(positions.results.map((x) => x.person_id as string));
+  people.results = people.results.filter((x) => visiblePeople.has(x.id as string));
+  affiliations.results = keep(affiliations.results);
+  engagements.results = keep(engagements.results);
   const p = (profile.results[0] ?? null) as Record<string, string> | null;
   return json({
-    me,
+    me: { ...me, resumeKey: undefined },
     isTeam: who!.isTeam,
     settings: { busyThreshold: threshold },
     rolesRefreshedAt: (lastRun.results[0] as { finished_at?: string } | undefined)?.finished_at ?? null,
@@ -162,6 +185,9 @@ on("GET", "/api/data", async ({ env, who }) => {
       id: i.id, companyId: i.company_id, resumeName: i.resume_name, resumeSize: i.resume_size, consentToShare: !!i.consent, joined: i.joined, removed: i.removed,
     })),
     flags: flags.results.map(flagOut),
+    contacts: contacts.results.map((c: Record<string, unknown>) => ({ personId: c.person_id, companyId: c.company_id, stage: c.stage ?? null, note: c.note ?? "", updatedAt: c.updated_at })),
+    roleTracks: roleTracks.results.map((r: Record<string, unknown>) => ({ companyId: r.company_id, roleId: r.role_id, roleTitle: r.role_title, status: r.status, updatedAt: r.updated_at })),
+    minRaisedMusd: minRaised,
     engagements: engagements.results.map((e: Record<string, unknown>) => ({
       id: e.id, companyId: e.company_id, type: e.type, title: e.title, academicYear: e.academic_year, eventDate: e.event_date,
       organizer: e.organizer, location: e.location, people: parse<string[]>(e.people as string, []), sourceUrl: e.source_url,
@@ -234,16 +260,33 @@ on("PUT", "/api/profile", async ({ req, env, who }) => {
   return json({ ok: true });
 });
 
-/** Reads an uploaded resume for set-up. Nothing is stored here; the student confirms what to keep. */
-on("POST", "/api/profile/resume", async ({ req, env }) => {
+/**
+ * Reads an uploaded resume for set-up and keeps the file privately (R2) so the student can reuse it on
+ * interest lists. The student confirms the employers it finds; they can remove the file anytime.
+ */
+on("POST", "/api/profile/resume", async ({ req, env, who }) => {
+  const me = await userFor(env, who!.email);
   const form = await req.formData();
   const file = form.get("resume");
   if (!file || typeof file === "string") return err(400, "Choose a PDF or Word file");
+  const f = file as unknown as File;
+  if (f.size > 5_000_000) return err(400, "Resume must be under 5 MB");
   try {
-    return json(await parseResume(env, file as unknown as File));
+    const parsed = await parseResume(env, f);
+    const key = `resumes/${me.id}/profile/${crypto.randomUUID()}-${f.name.replace(/[^\w.\- ]/g, "_")}`;
+    await env.RESUMES.put(key, await f.arrayBuffer(), { httpMetadata: { contentType: f.type || "application/pdf" } });
+    if (me.resumeKey) await env.RESUMES.delete(me.resumeKey);
+    await env.DB.prepare("UPDATE app_user SET resume_key = ?, resume_name = ?, resume_size = ? WHERE id = ?").bind(key, f.name, f.size, me.id).run();
+    return json({ ...parsed, stored: { name: f.name, size: f.size } });
   } catch (e) {
     return err(400, (e as Error).message);
   }
+});
+on("DELETE", "/api/profile/resume", async ({ env, who }) => {
+  const me = await userFor(env, who!.email);
+  if (me.resumeKey) await env.RESUMES.delete(me.resumeKey);
+  await env.DB.prepare("UPDATE app_user SET resume_key = NULL, resume_name = NULL, resume_size = NULL WHERE id = ?").bind(me.id).run();
+  return json({ ok: true });
 });
 
 on("POST", "/api/saved", async ({ req, env, who }) => {
@@ -284,6 +327,38 @@ on("PUT", "/api/interactions/:id", async ({ req, env, who, params }) => {
   return json({ ok: true });
 });
 
+/* ---------- Pipeline table ---------- */
+const CONTACT_STAGES = ["Reached out", "Has responded", "Chat scheduled"];
+const ROLE_STATUSES = ["Interested", "Applied", "Interviewing", "Offer"];
+on("PUT", "/api/contacts/:personId", async ({ req, env, who, params }) => {
+  const me = await userFor(env, who!.email);
+  const b = (await req.json()) as { companyId: string; stage?: string | null; note?: string };
+  if (b.stage && !CONTACT_STAGES.includes(b.stage)) return err(400, "Unknown stage");
+  const now = nowIso();
+  await env.DB.prepare(
+    `INSERT INTO contact (user_id, person_id, company_id, stage, note, updated_at) VALUES (?, ?, ?, ?, ?, ?)
+     ON CONFLICT(user_id, person_id) DO UPDATE SET
+       stage = CASE WHEN ? THEN excluded.stage ELSE contact.stage END,
+       note = CASE WHEN ? THEN excluded.note ELSE contact.note END,
+       updated_at = excluded.updated_at`
+  ).bind(me.id, params.personId, b.companyId, b.stage ?? null, b.note ?? "", now, b.stage !== undefined ? 1 : 0, b.note !== undefined ? 1 : 0).run();
+  return json({ ok: true, updatedAt: now });
+});
+on("PUT", "/api/roletrack", async ({ req, env, who }) => {
+  const me = await userFor(env, who!.email);
+  const b = (await req.json()) as { companyId: string; roleId: string; roleTitle: string; status: string | null };
+  if (!b.status) {
+    await env.DB.prepare("DELETE FROM role_track WHERE user_id = ? AND role_id = ?").bind(me.id, b.roleId).run();
+    return json({ ok: true });
+  }
+  if (!ROLE_STATUSES.includes(b.status)) return err(400, "Unknown status");
+  await env.DB.prepare(
+    `INSERT INTO role_track (user_id, company_id, role_id, role_title, status, updated_at) VALUES (?, ?, ?, ?, ?, ?)
+     ON CONFLICT(user_id, role_id) DO UPDATE SET status = excluded.status, updated_at = excluded.updated_at`
+  ).bind(me.id, b.companyId, b.roleId, b.roleTitle.slice(0, 200), b.status, nowIso()).run();
+  return json({ ok: true });
+});
+
 on("DELETE", "/api/interactions/:id", async ({ env, who, params }) => {
   const me = await userFor(env, who!.email);
   await env.DB.prepare("DELETE FROM interaction WHERE id = ? AND user_id = ?").bind(params.id, me.id).run();
@@ -296,9 +371,19 @@ on("POST", "/api/interest", async ({ req, env, who }) => {
   const companyId = String(form.get("companyId") ?? "");
   const consent = form.get("consent") === "true";
   const file = form.get("resume");
+  const useStored = form.get("useStored") === "true";
   if (!companyId || !consent) return err(400, "Consent is required to join the interest list");
   let key: string | null = null, name = "", size = 0;
-  if (file && typeof file !== "string") {
+  if (useStored) {
+    // Copy the resume on file, so removing it later from set-up doesn't empty a list the student already joined.
+    if (!me.resumeKey) return err(400, "No resume on file. Upload one instead.");
+    const obj = await env.RESUMES.get(me.resumeKey);
+    if (!obj) return err(400, "Your resume on file couldn't be found. Upload it again.");
+    key = `resumes/${me.id}/${companyId}/${crypto.randomUUID()}-${(me.resumeName ?? "resume.pdf").replace(/[^\w.\- ]/g, "_")}`;
+    await env.RESUMES.put(key, await obj.arrayBuffer(), { httpMetadata: obj.httpMetadata });
+    name = me.resumeName ?? "resume.pdf";
+    size = me.resumeSize;
+  } else if (file && typeof file !== "string") {
     const f = file as unknown as File;
     if (f.size > 5_000_000) return err(400, "Resume must be under 5 MB");
     key = `resumes/${me.id}/${companyId}/${crypto.randomUUID()}-${f.name.replace(/[^\w.\- ]/g, "_")}`;
@@ -352,6 +437,10 @@ on("GET", "/api/cmc", async ({ env }) => {
   const week = new Date(Date.now() - 7 * 864e5).toISOString();
   const month = new Date(Date.now() - 30 * 864e5).toISOString();
   const ninety = new Date(Date.now() - 90 * 864e5).toISOString();
+  const minRaised = await minRaisedMusd(env);
+  const totalCompanies = (await env.DB.prepare("SELECT COUNT(*) AS n FROM company").first<{ n: number }>())?.n ?? 0;
+  const refreshEveryDays = Number((await env.DB.prepare("SELECT value FROM setting WHERE key = 'refresh_every_days'").first<{ value: string }>())?.value ?? 7);
+  const lastRefresh = (await env.DB.prepare("SELECT finished_at FROM refresh_run WHERE kind = 'roles' AND finished_at IS NOT NULL ORDER BY finished_at DESC LIMIT 1").first<{ finished_at: string }>())?.finished_at ?? null;
   const demo = (await env.DB.prepare("SELECT COUNT(*) AS n FROM app_user WHERE id LIKE 'demo-%'").first<{ n: number }>())?.n ?? 0;
   const [perCompany, tied, busy, students] = await env.DB.batch<Record<string, unknown>>([
     env.DB.prepare(
@@ -361,9 +450,10 @@ on("GET", "/api/cmc", async ({ env }) => {
         (SELECT COUNT(*) FROM interaction x WHERE x.company_id = c.id AND x.type = 'Message sent' AND x.date >= ?) AS messages7,
         (SELECT COUNT(*) FROM interaction x WHERE x.company_id = c.id AND x.type = 'Reply' AND x.date >= ?) AS replies30,
         (SELECT MAX(date) FROM interaction x WHERE x.company_id = c.id) AS last_outreach,
+        (SELECT COUNT(DISTINCT t.user_id) FROM role_track t WHERE t.company_id = c.id AND t.status != 'Interested') AS applied,
         (SELECT COUNT(*) FROM position p JOIN person pe ON pe.id = p.person_id WHERE p.company_id = c.id AND p.card_kind IN ('cbs','speaker') AND pe.opted_out = 0) AS ties
-       FROM company c`
-    ).bind(week, month),
+       FROM company c WHERE c.total_raised_musd IS NULL OR c.total_raised_musd >= ?`
+    ).bind(week, month, minRaised),
     env.DB.prepare("SELECT COUNT(DISTINCT p.company_id) AS n FROM position p JOIN person pe ON pe.id = p.person_id WHERE p.card_kind IN ('cbs','speaker') AND pe.opted_out = 0"),
     env.DB.prepare("SELECT COUNT(*) AS n FROM (SELECT person_id FROM interaction WHERE type = 'Message sent' AND date >= ? GROUP BY person_id HAVING COUNT(*) >= ?)").bind(week, threshold),
     env.DB.prepare("SELECT COUNT(*) AS n FROM profile"),
@@ -371,6 +461,10 @@ on("GET", "/api/cmc", async ({ env }) => {
   const rows = perCompany.results as Record<string, number | string | null>[];
   return json({
     threshold,
+    minRaisedMusd: minRaised,
+    totalCompanies,
+    refreshEveryDays,
+    lastRefresh,
     companies: rows.length,
     companiesWithTies: (tied.results[0] as { n: number }).n,
     busyContacts: (busy.results[0] as { n: number }).n,
@@ -467,11 +561,51 @@ on("POST", "/api/team/demo-activity", async ({ req, env }) => {
   return json(action === "clear" ? await clearDemoActivity(env) : await seedDemoActivity(env));
 }, "team");
 
+/** CMC settings: the busy threshold, the companies' inclusion bar (total raised), and how often data refreshes. */
 on("PUT", "/api/team/settings", async ({ req, env }) => {
-  const { busyThreshold } = (await req.json()) as { busyThreshold: number };
-  const n = Math.max(1, Math.min(50, Math.round(Number(busyThreshold) || 5)));
-  await env.DB.prepare("INSERT INTO setting (key, value) VALUES ('busy_threshold', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(String(n)).run();
-  return json({ busyThreshold: n });
+  const b = (await req.json()) as { busyThreshold?: number; minRaisedMusd?: number; refreshEveryDays?: number };
+  const put = (key: string, v: number) => env.DB.prepare("INSERT INTO setting (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(key, String(v)).run();
+  const out: Record<string, number> = {};
+  if (b.busyThreshold !== undefined) await put("busy_threshold", (out.busyThreshold = Math.max(1, Math.min(50, Math.round(Number(b.busyThreshold) || 5)))));
+  if (b.minRaisedMusd !== undefined) await put("min_raised_musd", (out.minRaisedMusd = Math.max(0, Math.min(100000, Math.round(Number(b.minRaisedMusd) || 0)))));
+  if (b.refreshEveryDays !== undefined) await put("refresh_every_days", (out.refreshEveryDays = [1, 7, 14, 30].includes(Number(b.refreshEveryDays)) ? Number(b.refreshEveryDays) : 7));
+  return json(out);
+}, "team");
+
+/** Job-board API from a careers page URL (Greenhouse, Ashby, Lever); null when it's another kind of page. */
+function boardFromUrl(url: string): { ats: string; token: string; api: string } | null {
+  const gh = url.match(/(?:boards|job-boards)\.greenhouse\.io\/([\w-]+)/i);
+  if (gh) return { ats: "greenhouse", token: gh[1], api: `https://boards-api.greenhouse.io/v1/boards/${gh[1]}/jobs?content=true` };
+  const ab = url.match(/jobs\.ashbyhq\.com\/([\w.-]+)/i);
+  if (ab) return { ats: "ashby", token: ab[1], api: `https://api.ashbyhq.com/posting-api/job-board/${ab[1]}?includeCompensation=true` };
+  const lv = url.match(/jobs\.lever\.co\/([\w.-]+)/i);
+  if (lv) return { ats: "lever", token: lv[1], api: `https://api.lever.co/v0/postings/${lv[1]}?mode=json` };
+  return null;
+}
+
+/** CMC adds a company by hand. Funding needs a source; a Greenhouse, Ashby or Lever careers link turns on live roles. */
+on("POST", "/api/team/companies", async ({ req, env, exec }) => {
+  const b = (await req.json()) as Record<string, string | number | null>;
+  const name = String(b.name ?? "").trim();
+  if (!name) return err(400, "Company name is required");
+  if (await env.DB.prepare("SELECT 1 FROM company WHERE lower(name) = lower(?)").bind(name).first()) return err(400, `${name} is already in Bridge`);
+  const raised = b.totalRaised === null || b.totalRaised === "" || b.totalRaised === undefined ? null : Number(b.totalRaised);
+  if (raised !== null && !String(b.sourceUrl ?? "").trim()) return err(400, "Add a source link for the funding figures");
+  const ids = (await env.DB.prepare("SELECT id FROM company").all<{ id: string }>()).results.map((r) => Number(r.id.match(/^C(\d+)$/)?.[1] ?? 0));
+  const id = `C${String(Math.max(0, ...ids) + 1).padStart(3, "0")}`;
+  const careers = String(b.careersUrl ?? "").trim() || null;
+  const board = careers ? boardFromUrl(careers) : null;
+  const n = (v: unknown) => (v === null || v === undefined || v === "" ? null : Number(v));
+  const s = (v: unknown) => (v === null || v === undefined || String(v).trim() === "" ? null : String(v).trim());
+  await env.DB.prepare(
+    `INSERT INTO company (id, name, one_liner, hq, sector, stage, last_round_size_musd, last_round_date, total_raised_musd, source_url, data_source, last_verified,
+       linkedin_url, ats, ats_token, ats_api_url, ats_confidence, careers_page_url, ats_checked)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).bind(id, name, s(b.oneLiner), s(b.hq) ?? "New York, NY", s(b.sector), s(b.stage), n(b.lastRoundSize), s(b.lastRoundDate), raised, s(b.sourceUrl), "Added by the CMC", nowIso().slice(0, 10),
+    s(b.linkedinUrl), board?.ats ?? null, board?.token ?? null, board?.api ?? null, board ? "checked" : null, careers, board ? nowIso().slice(0, 10) : null).run();
+  // Pull its roles right away rather than waiting for the next scheduled refresh.
+  if (board) exec.waitUntil(refreshRoles(env, [id]).catch((e) => console.error("refresh after add", e)));
+  return json({ id, jobBoard: board?.ats ?? null });
 }, "team");
 
 /** Download any table as CSV in the upload format (edit in Excel or Sheets, then upload). */

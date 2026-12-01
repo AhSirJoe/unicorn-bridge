@@ -49,6 +49,7 @@ export interface DraftInput {
   company: Company;
   tie: Tie;
   roles: Role[]; // live roles at the company
+  roleId?: string | null; // the posting the student picked for "Ask about a role"
   variant: number;
 }
 
@@ -59,7 +60,7 @@ export function draftMessage(d: DraftInput): string {
   const first = person.name.split(" ")[0];
   const me = user.firstName || "[your name]";
   const full = [user.firstName, user.lastName].filter(Boolean).join(" ") || "[your name]";
-  const targetRole = roles.find((r) => r.functionId && profile.targetFunctions.includes(r.functionId) && !(profile.needsVisa && r.visaStated === "No"));
+  const targetRole = (d.roleId ? roles.find((r) => r.id === d.roleId) : undefined) ?? roles.find((r) => r.functionId && profile.targetFunctions.includes(r.functionId) && !(profile.needsVisa && r.visaStated === "No"));
   const fnId = targetRole?.functionId ?? (person.functionId && profile.targetFunctions.includes(person.functionId) ? person.functionId : profile.targetFunctions[0]) ?? "strategy-ops";
   const fn = phrase(fnId);
   const field = lowerFirst(company.sector.split("/")[0].trim());
@@ -180,15 +181,20 @@ export function draftLinkedInNote(d: DraftInput): string {
   const me = `I'm a CBS${yr} ${prog}`;
   const sector = company.sector.split("/")[0].trim();
   const field = sector === sector.toUpperCase() ? sector : sector.toLowerCase();
-  const targetRole = roles.find((r) => r.functionId && profile.targetFunctions.includes(r.functionId) && !(profile.needsVisa && r.visaStated === "No"));
+  const targetRole = (d.roleId ? roles.find((r) => r.id === d.roleId) : undefined) ?? roles.find((r) => r.functionId && profile.targetFunctions.includes(r.functionId) && !(profile.needsVisa && r.visaStated === "No"));
   const fnId = targetRole?.functionId ?? profile.targetFunctions[0] ?? "strategy-ops";
   const fn = phrase(fnId);
+  // Name the exact posting when it fits; fall back to the short title ("Engagement Manager") only if needed.
+  const roleFull = targetRole?.titleAsPosted.trim().replace(/\s+/g, " ");
   const role = targetRole?.titleAsPosted.split(/ [-–—|(] /)[0].trim();
   const why = relevance(d, d.variant !== 1);
   const q = bg ? `would a ${bg} background fit the team` : "what does the team value most in this role";
   const options: string[] =
     d.variant === 1 && role
       ? [
+          `Hi ${first}! ${meLong}${sep} applying for the ${roleFull} role at ${company.name}. ${why} Quick question: ${q}? Even a one-line reply would mean a lot. Thanks!`,
+          `Hi ${first}! ${me} applying for the ${roleFull} role. ${why} Quick question: ${q}? A one-line reply would mean a lot. Thanks!`,
+          `Hi ${first}! ${me} applying for the ${roleFull} role. ${why} Quick q: ${q}? Thanks!`,
           `Hi ${first}! ${meLong}${sep} applying for the ${role} role at ${company.name}. ${why} Quick question: ${q}? Even a one-line reply would mean a lot. Thanks!`,
           `Hi ${first}! ${me} applying for the ${role} role. ${why} Quick question: ${q}? A one-line reply would mean a lot. Thanks!`,
           `Hi ${first}! ${me} applying for the ${role} role. ${why} Quick q: ${q}? Thanks!`,

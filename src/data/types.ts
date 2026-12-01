@@ -25,6 +25,8 @@ export interface User {
   firstName: string;
   lastName: string;
   createdAt: ISOTime;
+  resumeName?: string | null; // resume kept from set-up, reusable on interest lists
+  resumeSize?: number;
 }
 
 export type JobType = "Full-time" | "Internship" | "Part-time";
@@ -174,6 +176,27 @@ export interface Interaction {
   date: ISOTime;
   followUpDue: ISODate | null;
   note: string;
+}
+
+/** Pipeline table: a person the student reached out to. Stage follows what was logged unless the student sets it. */
+export const CONTACT_STAGES = ["Reached out", "Has responded", "Chat scheduled"] as const;
+export type ContactStage = (typeof CONTACT_STAGES)[number];
+export interface Contact {
+  personId: string;
+  companyId: string;
+  stage: ContactStage | null; // a manual override; null = follow the log
+  note: string;
+  updatedAt: ISOTime;
+}
+/** Pipeline table: an open role the student is tracking at a company, and how far they got. */
+export const ROLE_STATUSES = ["Interested", "Applied", "Interviewing", "Offer"] as const;
+export type RoleStatus = (typeof ROLE_STATUSES)[number];
+export interface RoleTrack {
+  companyId: string;
+  roleId: string;
+  roleTitle: string;
+  status: RoleStatus;
+  updatedAt: ISOTime;
 }
 
 export interface InterestEntry {

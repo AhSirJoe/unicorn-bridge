@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
 import { useBridge, useToast } from "../lib/store";
 import { fnName, fnShort } from "../data/helpers";
-import { PIPELINE_STAGES, type CompanyEngagement, type PipelineStage, type Role } from "../data/types";
+import type { CompanyEngagement, Role } from "../data/types";
 import {
   billions,
   cbsTieCount,
@@ -44,7 +44,7 @@ const FN_WORDS: Record<string, RegExp> = {
 /** Screen 2A: the company page. */
 export default function CompanyPage() {
   const { id } = useParams();
-  const { db, profile, savedFor, toggleSave, setStage, myInterest, myInteractions } = useBridge();
+  const { db, profile, savedFor, toggleSave, roleTracks, myInterest, myInteractions } = useBridge();
   const toast = useToast();
   const [, setParams] = useSearchParams();
   const [flag, setFlag] = useState<null | { type: "Company" | "Role"; id: string }>(null);
@@ -477,16 +477,17 @@ export default function CompanyPage() {
             <h2 style={{ fontSize: 17 }}>In your pipeline</h2>
             {saved ? (
               <>
-                <label className="field">
-                  <span className="small muted" style={{ fontWeight: 400 }}>
-                    Stage
-                  </span>
-                  <select className="select" value={saved.stage} onChange={(e) => setStage(c.id, e.target.value as PipelineStage)}>
-                    {PIPELINE_STAGES.map((s) => (
-                      <option key={s}>{s}</option>
-                    ))}
-                  </select>
-                </label>
+                {roleTracks.filter((t) => t.companyId === c.id).length > 0 && (
+                  <div className="small" style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                    {roleTracks
+                      .filter((t) => t.companyId === c.id)
+                      .map((t) => (
+                        <span key={t.roleId} className="pill">
+                          {t.roleTitle}: {t.status}
+                        </span>
+                      ))}
+                  </div>
+                )}
                 {mine.length > 0 ? (
                   <div className="history">
                     {mine.slice(0, 4).map((i) => (
@@ -499,7 +500,7 @@ export default function CompanyPage() {
                 ) : (
                   <p className="small muted">No outreach logged yet. Draft a message to someone below.</p>
                 )}
-                <Link to={`/pipeline?company=${c.id}`} className="linkbtn small">
+                <Link to="/pipeline" className="linkbtn small">
                   Open in my pipeline
                 </Link>
               </>

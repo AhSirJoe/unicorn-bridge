@@ -13,7 +13,6 @@ import NetworkMap from "./pages/NetworkMap";
 import Pipeline from "./pages/Pipeline";
 import TeamOps from "./pages/TeamOps";
 import CmcTotals from "./pages/CmcTotals";
-import ForYou from "./pages/ForYou";
 import RemoveMe from "./pages/RemoveMe";
 
 export default function App() {
@@ -28,8 +27,8 @@ export default function App() {
       <Route element={<RequireUser />}>
         <Route path="/setup" element={<Setup />} />
         <Route element={<Shell />}>
-          <Route path="/" element={<Navigate to="/for-you" replace />} />
-          <Route path="/for-you" element={<ForYou />} />
+          <Route path="/" element={<Navigate to="/map" replace />} />
+          <Route path="/for-you" element={<Navigate to="/map" replace />} />
           <Route path="/companies" element={<Directory />} />
           <Route path="/companies/:id" element={<CompanyPage />} />
           <Route path="/companies/:id/interest" element={<InterestConfirm />} />
@@ -83,22 +82,22 @@ function Shell() {
     <>
       <div className="bar">
         <div className="wrap">
-          <Link to="/for-you" className="brand" aria-label="Unicorn Bridge home">
+          <Link to="/map" className="brand" aria-label="Unicorn Bridge home">
             <BridgeMark />
             <b>Unicorn Bridge</b>
           </Link>
           <nav className="nav" aria-label="Main">
-            <NavLink to="/for-you">{Icon.door()}For you</NavLink>
-            <NavLink to="/companies">{Icon.building()}Companies</NavLink>
             <NavLink to="/map">{Icon.map()}Network map</NavLink>
+            <NavLink to="/companies">{Icon.building()}Companies</NavLink>
             <NavLink to="/pipeline">
               {Icon.pipeline()}My pipeline{mySaved.length > 0 && <span className="count">{mySaved.length}</span>}
             </NavLink>
-            <NavLink to="/cmc" className="navcmc">
-              {Icon.chart()}CMC view
-            </NavLink>
           </nav>
           <span className="spacer" />
+          {/* The CMC's own space: set apart beside the account menu. */}
+          <NavLink to="/cmc" className="navcmc" title="Career Management Center view (admin)">
+            {Icon.shield()}CMC
+          </NavLink>
           <div className="menu" ref={menuRef}>
             <button onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="menu">
               <span className="avatar me">{ini}</span>
@@ -142,11 +141,10 @@ function Shell() {
       </footer>
 
       <nav className="tabbar" aria-label="Main">
-        <NavLink to="/for-you">{Icon.door()}For you</NavLink>
-        <NavLink to="/companies">{Icon.building()}Companies</NavLink>
         <NavLink to="/map">{Icon.map()}Network</NavLink>
+        <NavLink to="/companies">{Icon.building()}Companies</NavLink>
         <NavLink to="/pipeline">{Icon.pipeline()}Pipeline</NavLink>
-        <NavLink to="/cmc">{Icon.chart()}CMC</NavLink>
+        <NavLink to="/cmc">{Icon.shield()}CMC</NavLink>
       </nav>
 
       {personId && <PersonDrawer personId={personId} />}

@@ -6,7 +6,10 @@ import { Icon } from "./icons";
 
 /** Requirement 10: join a company's CBS interest list with a resume. Any student can join, with no screening. */
 export default function InterestDialog({ companyId, onClose }: { companyId: string; onClose: () => void }) {
-  const { db, joinInterest } = useBridge();
+  const { db, user, joinInterest } = useBridge();
+  const onFile = user?.resumeName ?? null;
+  // Default to the resume kept from set-up; the student can switch to a version tailored for this company.
+  const [source, setSource] = useState<"stored" | "upload">(onFile ? "stored" : "upload");
   const toast = useToast();
   const nav = useNavigate();
   const [busy, setBusy] = useState(false);
@@ -17,10 +20,10 @@ export default function InterestDialog({ companyId, onClose }: { companyId: stri
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!file || !consent) return;
+    if ((source === "upload" && !file) || !consent) return;
     setBusy(true);
     try {
-      await joinInterest(companyId, file);
+      await joinInterest(companyId, source === "upload" ? file : null, source === "stored");
       onClose();
       nav(`/companies/${companyId}/interest`);
     } catch (err) {
@@ -35,6 +38,24 @@ export default function InterestDialog({ companyId, onClose }: { companyId: stri
         <p className="muted small">
           CBS can share this list with {company.name} as one package, instead of dozens of cold emails. Every student who joins is on the list. CBS does not screen or rank it.
         </p>
+        {onFile && (
+          <div className="seg" role="radiogroup" aria-label="Which resume">
+            <button type="button" role="radio" aria-checked={source === "stored"} aria-pressed={source === "stored"} onClick={() => setSource("stored")}>
+              Use my resume on file
+            </button>
+            <button type="button" role="radio" aria-checked={source === "upload"} aria-pressed={source === "upload"} onClick={() => setSource("upload")}>
+              Upload a different version
+            </button>
+          </div>
+        )}
+        {source === "stored" && onFile ? (
+          <div className="drop has">
+            <b>
+              {Icon.check()} {onFile}
+            </b>
+            <span className="small muted">The resume from your set-up{user?.resumeSize ? ` · ${Math.round(user.resumeSize / 1024)} KB` : ""}</span>
+          </div>
+        ) : (
         <div className={`drop${file ? " has" : ""}`}>
           {file ? (
             <>
@@ -66,6 +87,7 @@ export default function InterestDialog({ companyId, onClose }: { companyId: stri
             }}
           />
         </div>
+        )}
         <label className="check">
           <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
           <span>
@@ -77,7 +99,7 @@ export default function InterestDialog({ companyId, onClose }: { companyId: stri
           <button type="button" className="btn ghost" onClick={onClose}>
             Cancel
           </button>
-          <button type="submit" className="btn accent" disabled={!file || !consent || busy}>
+          <button type="submit" className="btn accent" disabled={(source === "upload" && !file) || !consent || busy}>
             {busy ? "Uploading…" : "Add me to the list"}
           </button>
         </div>

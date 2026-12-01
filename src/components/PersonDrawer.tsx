@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { fnShort } from "../data/helpers";
 import { useBridge, useToast } from "../lib/store";
 import { addBusinessDaysISO, cbsLabel, cbsLine, displayTitle, fmtDate, isAwayFromNyc, isVerifiedCbs, liveRoles, tieFor } from "../lib/compute";
 import { DRAFT_VARIANTS, LINKEDIN_LIMIT, draftLinkedInNote, draftMessage } from "../lib/draft";
@@ -26,15 +27,25 @@ export default function PersonDrawer({ personId }: { personId: string }) {
   };
 
   const tie = useMemo(() => (person && position ? tieFor(person, position, profile, db.affiliations) : null), [person, position, profile, db.affiliations]);
-  const roles = useMemo(() => (company ? liveRoles(company.id, db.roles) : []), [company, db.roles]);
-  const hasRole = !!profile && roles.some((r) => r.functionId && profile.targetFunctions.includes(r.functionId));
+  // Open roles at this company, the student's functions first, so outreach can name a real posting.
+  const roles = useMemo(() => {
+    const mine = (r: { functionId: string | null }) => Number(!!r.functionId && !!profile?.targetFunctions.includes(r.functionId));
+    return company ? [...liveRoles(company.id, db.roles)].sort((a, b) => mine(b) - mine(a)) : [];
+  }, [company, db.roles, profile]);
+  const hasRole = roles.length > 0;
   const [variant, setVariant] = useState(0);
+  const [roleId, setRoleId] = useState<string | null>(null);
+  const [allRoles, setAllRoles] = useState(false);
+  useEffect(() => {
+    setRoleId(null);
+    setAllRoles(false);
+  }, [personId]);
   const [format, setFormat] = useState<"linkedin" | "email">("linkedin");
   const generated = useMemo(() => {
     if (!person || !position || !company || !tie || !user || !profile) return "";
-    const input = { user, profile, person, position, title: displayTitle(person, position), company, tie, roles, variant };
+    const input = { user, profile, person, position, title: displayTitle(person, position), company, tie, roles, variant, roleId: variant === 1 ? (roleId ?? roles[0]?.id ?? null) : null };
     return format === "linkedin" ? draftLinkedInNote(input) : draftMessage(input);
-  }, [person, position, company, tie, user, profile, roles, variant, format]);
+  }, [person, position, company, tie, user, profile, roles, variant, format, roleId]);
   const [text, setText] = useState(generated);
   useEffect(() => {
     setText(generated);
@@ -72,7 +83,7 @@ export default function PersonDrawer({ personId }: { personId: string }) {
   };
   const markSent = () => {
     const due = addBusinessDaysISO(5);
-    const id = logInteraction({ personId: person.id, companyId: company.id, type: "Message sent", via: "Mark as sent button", followUpDue: due, note: `${DRAFT_VARIANTS[variant]} message` });
+    const id = logInteraction({ personId: person.id, companyId: company.id, type: "Message sent", via: "Mark as sent button", followUpDue: due, note: variant === 1 ? `Asked about: ${(roles.find((r) => r.id === (roleId ?? roles[0]?.id))?.titleAsPosted ?? "a role").trim()}` : `${DRAFT_VARIANTS[variant]} message` });
     setFollowUp(due);
     setJustSent(id);
     toast(`Logged. ${company.name} is now in your pipeline.`);
@@ -179,6 +190,44 @@ export default function PersonDrawer({ personId }: { personId: string }) {
           </div>
         )}
 
+        {roles.length > 0 && (
+          <div className="droles">
+            <div className="sec-title" style={{ margin: 0 }}>
+              Open roles at {company.name} · {roles.length}
+            </div>
+            {(allRoles ? roles : roles.slice(0, 4)).map((r) => {
+              const mineFn = !!r.functionId && !!profile?.targetFunctions.includes(r.functionId);
+              const picked = variant === 1 && (roleId ?? roles[0]?.id) === r.id;
+              return (
+                <div key={r.id} className={`drole${picked ? " on" : ""}`}>
+                  <div style={{ minWidth: 0 }}>
+                    <a href={r.postingUrl} target="_blank" rel="noreferrer" className="drole-t">
+                      {r.titleAsPosted.trim()}
+                    </a>
+                    <div className="small muted">
+                      {[r.functionId ? fnShort(r.functionId) : "", mineFn ? "your function" : "", r.payStated ? r.payStated.split("•")[0].trim() : "Pay not stated"].filter(Boolean).join(" · ")}
+                    </div>
+                  </div>
+                  <button
+                    className={`btn sm ${picked ? "accent" : "ghost"}`}
+                    onClick={() => {
+                      setVariant(1);
+                      setRoleId(r.id);
+                    }}
+                  >
+                    {picked ? "Asking about this" : "Ask about this role"}
+                  </button>
+                </div>
+              );
+            })}
+            {roles.length > 4 && (
+              <button className="linkbtn small" style={{ alignSelf: "flex-start" }} onClick={() => setAllRoles((v) => !v)}>
+                {allRoles ? "Show fewer" : `Show all ${roles.length} roles`}
+              </button>
+            )}
+          </div>
+        )}
+
         <div className="draftbox">
           <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "baseline", flexWrap: "wrap" }}>
             <div className="sec-title" style={{ margin: 0 }}>
@@ -194,6 +243,21 @@ export default function PersonDrawer({ personId }: { personId: string }) {
               )}
             </div>
           </div>
+          {variant === 1 && roles.length > 0 && (
+            <label className="field" style={{ gap: 4 }}>
+              <span className="small" style={{ fontWeight: 600 }}>
+                Which role?
+              </span>
+              <select className="select" value={roleId ?? roles[0].id} onChange={(e) => setRoleId(e.target.value)}>
+                {roles.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.titleAsPosted.trim()}
+                    {r.functionId && profile?.targetFunctions.includes(r.functionId) ? " (your function)" : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <div className="seg fmt" role="group" aria-label="Where you'll send it">
             <button type="button" aria-pressed={format === "linkedin"} onClick={() => setFormat("linkedin")}>
               LinkedIn note

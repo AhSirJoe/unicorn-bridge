@@ -13,7 +13,7 @@ export default function SignIn() {
   const [code, setCode] = useState("");
   const [err, setErr] = useState("");
 
-  if (user) return <Navigate to={profile ? "/for-you" : "/setup"} replace />;
+  if (user) return <Navigate to={profile ? "/map" : "/setup"} replace />;
 
   const sendCode = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -24,7 +24,7 @@ export default function SignIn() {
     setErr("");
     if (authMode !== "dev") {
       // Production: Cloudflare Access emails the code and signs the student in.
-      window.location.href = "/for-you";
+      window.location.href = "/map";
       return;
     }
     try {
