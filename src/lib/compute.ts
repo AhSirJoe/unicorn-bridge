@@ -76,9 +76,11 @@ export function monthsSinceRound(c: Company, now = new Date()): number | null {
   if (!d) return null;
   return Math.max(0, (now.getFullYear() - d.getFullYear()) * 12 + (now.getMonth() - d.getMonth()));
 }
-/** Last round ÷ prior round, only when both are known and different (blank means unknown, not 1.0). */
+/** Last round ÷ prior round, when both are known. Equal sizes count only when the prior round is sourced (a label),
+ *  since an unsourced copy of the last round is a placeholder, not a 1.0× step-up. */
 export function stepUp(c: Company): number | null {
-  if (!c.lastRoundSize || !c.priorRoundSize || c.lastRoundSize === c.priorRoundSize) return null;
+  if (!c.lastRoundSize || !c.priorRoundSize) return null;
+  if (c.lastRoundSize === c.priorRoundSize && !c.priorRoundLabel) return null;
   return c.lastRoundSize / c.priorRoundSize;
 }
 export function valuationChange(c: Company) {

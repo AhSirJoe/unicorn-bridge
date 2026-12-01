@@ -67,6 +67,8 @@ export default function CompanyPage() {
   const hired = functionsHired(c.id, db.roles);
   const months = monthsSinceRound(c);
   const step = stepUp(c);
+  // A sourced "None: …" label means there was no earlier priced round to compare with.
+  const firstRound = !step && /^none\b/i.test(c.priorRoundLabel ?? "");
   const val = valuationChange(c);
   const newRoles = newRoles30d(c.id, db.roles);
   const pattern = companyPattern(c.id, db);
@@ -207,13 +209,15 @@ export default function CompanyPage() {
                 <div className="k">since the last round{c.lastRoundDate ? ` (${roundDateLabel(c.lastRoundDate)})` : ""}</div>
               </div>
               <div>
-                <div className="v">{val ? `${val.ratio.toFixed(1)}×` : step ? `${step.toFixed(1)}×` : "Not known"}</div>
+                <div className="v">{val ? `${val.ratio.toFixed(1)}×` : step ? `${step.toFixed(1)}×` : firstRound ? "First round" : "Not disclosed"}</div>
                 <div className="k">
                   {val
                     ? `valuation, ${billions(val.from)} → ${billions(val.to)}`
                     : step
                       ? `step-up from the ${c.priorRoundLabel ?? "prior round"}${c.priorRoundDate ? ` (${roundDateLabel(c.priorRoundDate)})` : ""}: ${money(c.priorRoundSize!)} → ${money(c.lastRoundSize!)}`
-                      : "step-up: prior round not on record"}
+                      : firstRound
+                        ? "no earlier priced round disclosed"
+                        : "step-up: the prior round's size wasn't disclosed"}
                 </div>
               </div>
               <div>

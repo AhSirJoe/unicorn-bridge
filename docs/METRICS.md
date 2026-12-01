@@ -59,7 +59,8 @@ N is LinkedIn's count on the company's People tab with the CBS school filter. M 
 
 ### Funding facts
 - **Last round, total raised, valuation:** as reported in the cited source (press release or article), with the link and date. "Valuation (reported)" means a reported figure, not our estimate.
-- **Step-up:** last round size ÷ prior round size, shown only when both are known and differ. Cards show it from 1.5×.
+- **When a company didn't disclose its valuation:** Bridge shows the last valuation that was disclosed, with its date (for example "$1.8B, as of Aug 2015"), or "Undisclosed" if none ever was. Aggregator estimates (PitchBook-style guesses with no disclosed source) are never shown as a valuation.
+- **Step-up:** last round size ÷ prior round size, when both are known and the prior round is sourced. Cards show it from 1.5×. "First round" means no earlier priced round was disclosed.
 - **Valuation change:** current reported valuation ÷ the prior reported valuation, with both figures and dates.
 - **Months since the last round:** whole calendar months from the round's month to today.
 - **Team size:** LinkedIn's employee band (for example 501–1,000), with a source link.
