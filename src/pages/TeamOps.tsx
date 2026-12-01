@@ -429,6 +429,7 @@ function Metrics({ o }: { o: Overview }) {
     ["Finished set-up", f.set_up],
     ["Saved at least one company", f.saved_one],
     ["Opened a draft", f.drafted],
+    ["Marked a message sent", f.sent_any],
   ];
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
@@ -464,7 +465,7 @@ function Metrics({ o }: { o: Overview }) {
           ))}
         </div>
         <p className="small muted" style={{ marginTop: 10 }}>
-          {f.interest} interest-list sign-ups. Real counts from the database, across every student.
+          {f.interest} interest-list sign-ups. Real students only: simulated demo students are never counted here.
         </p>
       </div>
     </div>

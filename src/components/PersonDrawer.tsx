@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { fnShort } from "../data/helpers";
 import { useBridge, useToast } from "../lib/store";
-import { addBusinessDaysISO, cbsLabel, cbsLine, displayTitle, fmtDate, isAwayFromNyc, isVerifiedCbs, liveRoles, tieFor } from "../lib/compute";
+import { REMOVE_URL, addBusinessDaysISO, cbsLabel, cbsLine, displayTitle, fmtDate, isAwayFromNyc, isVerifiedCbs, liveRoles, tieFor } from "../lib/compute";
 import { DRAFT_VARIANTS, LINKEDIN_LIMIT, draftLinkedInNote, draftMessage } from "../lib/draft";
 import type { InteractionType } from "../data/types";
 import { Avatar, Drawer, ExtLink, Source, TiePill } from "./ui";
@@ -69,6 +69,8 @@ export default function PersonDrawer({ personId }: { personId: string }) {
   const first = person.name.split(" ")[0];
   const busy = db.busy.has(person.id);
   const mine = myInteractions.filter((i) => i.personId === person.id).sort((a, b) => b.date.localeCompare(a.date));
+  // One "Mark as sent" per person per day, so a double click can't inflate the outreach counts.
+  const sentToday = mine.some((i) => i.type === "Message sent" && new Date(i.date).toDateString() === new Date().toDateString());
   const joined = myInterest(company.id);
   const peer = position.kind === "peer";
 
@@ -130,8 +132,8 @@ export default function PersonDrawer({ personId }: { personId: string }) {
               </ExtLink>
             )}
             <span style={{ flex: 1 }} />
-            <button className="btn accent" onClick={markSent}>
-              {Icon.send()} Mark as sent
+            <button className="btn accent" onClick={markSent} disabled={sentToday} title={sentToday ? "Already logged today. Log a reply, chat or follow-up below." : undefined}>
+              {sentToday ? <>{Icon.check()} Sent today</> : <>{Icon.send()} Mark as sent</>}
             </button>
           </>
         }
@@ -324,9 +326,9 @@ export default function PersonDrawer({ personId }: { personId: string }) {
           <Source href={position.sourceUrl || person.sourceUrl} verified={position.lastVerified} label={person.source || "Source"} />
           <span>
             Public professional information only ·{" "}
-            <Link to="/remove" onClick={close} style={{ color: "var(--muted)" }}>
+            <a href={REMOVE_URL} style={{ color: "var(--muted)" }}>
               Is this you? Ask to be removed
-            </Link>
+            </a>
           </span>
         </div>
       </Drawer>

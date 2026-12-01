@@ -27,6 +27,7 @@ interface CmcData {
   studentsSetUp: number;
   noOutreach90: number;
   demoStudents: number;
+  real: { students: number; messages7: number; interest: number; weeklyActive: number };
   minRaisedMusd: number;
   totalCompanies: number;
   refreshEveryDays: number;
@@ -90,6 +91,13 @@ export default function CmcTotals() {
           </p>
         </div>
       </div>
+      {d.demoStudents > 0 && (
+        <div className="callout warn demo-note" role="note" style={{ marginBottom: 16 }}>
+          <b>Includes simulated activity.</b> {d.demoStudents} demo students were loaded for the presentation, so this view shows what the CMC would see in use. Real students so far:{" "}
+          {d.real.students} set up, {d.real.weeklyActive} active this week, {d.real.messages7} {d.real.messages7 === 1 ? "message" : "messages"} sent in 7 days, {d.real.interest} interest-list{" "}
+          {d.real.interest === 1 ? "sign-up" : "sign-ups"}. Students never see simulated activity, and the product team clears it in one click.
+        </div>
+      )}
       <div className="tiles">
         <div className="tile">
           <div className="n">
@@ -234,8 +242,8 @@ export default function CmcTotals() {
           <h2 style={{ fontSize: 18 }}>Keeping the data current</h2>
           <DataSettings d={d} isTeam={isTeam} onSaved={load} onAdd={() => setAdding(true)} />
           <p className="small muted">
-            People data is the MVP seed, collected from public LinkedIn profiles; the CMC replaces it with the official alumni and club lists using the uploads below. {d.studentsSetUp}{" "}
-            {d.studentsSetUp === 1 ? "student has" : "students have"} set up Bridge.
+            People data is the MVP seed, collected from public LinkedIn profiles; the CMC replaces it with the official alumni and club lists using the uploads below. {d.real.students}{" "}
+            {d.real.students === 1 ? "student has" : "students have"} set up Bridge{d.demoStudents ? `, plus ${d.demoStudents} simulated` : ""}.
           </p>
         </div>
       </div>
@@ -593,7 +601,7 @@ function OutreachDraft({ row, onClose }: { row: CmcRow; onClose: () => void }) {
 
 function Demand({ list, roles }: { list: number; roles: number }) {
   if (!list) return <span className="small muted">No sign-ups yet</span>;
-  if (!roles) return <span className="pill crit">{list} students, no roles</span>;
+  if (!roles) return <span className="pill crit">{list} {list === 1 ? "student" : "students"}, no roles</span>;
   if (list > roles) return <span className="pill warm">{(list / roles).toFixed(1)} students per role</span>;
   return <span className="pill good">Roles cover demand</span>;
 }

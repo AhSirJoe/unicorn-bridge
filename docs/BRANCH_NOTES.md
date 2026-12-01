@@ -18,7 +18,7 @@ A working branch. It does **not** replace `main` or the live Vercel site; nothin
 | My pipeline | A smart table: one row per saved company, the people you contacted nested under it with a stage (Reached out, Has responded, Chat scheduled), follow-up date and notes, all editable in place. "Roles & status" tracks the open roles you care about as Interested, Applied, Interviewing or Offer. Drag rows (or use the arrow keys) to set your own priority order. |
 | Speakers | CBS event speakers and club guests count as ties once reviewed, including upcoming talks ("Speaking at CBS AlleyCon 2027"). |
 | CMC view (top right) | Demand vs supply by company, "Companies to approach" with a drafted invitation, messages this week, no outreach in 90 days, applications per company (counts only), the "busy" threshold, the inclusion bar, the refresh schedule, **Add a company**, and download/upload of every data table (alumni, speakers, CBS events). |
-| Privacy | Anyone listed can remove themselves at `/remove`. The CMC sees counts, never student names. |
+| Privacy | Anyone listed can remove themselves on a public page that needs no sign-in (its own small Worker, `remove/`), linked from the footer and every person. The CMC sees counts, never student names. Simulated demo activity is labeled on the CMC page, which also gives the real counts; the team funnel counts real students only. |
 
 ## Changed
 
@@ -26,6 +26,8 @@ A working branch. It does **not** replace `main` or the live Vercel site; nothin
 - Sample data in the browser replaced by a Worker API with a D1 database.
 - Tie strength is a rule anyone can read: a CBS link plus shared ground (same past employer, a talk at your club, your target function). Shown as Strong, Warm or Light, never as points. Because it depends on each student's set-up, two students see different maps.
 - Companies are never scored or ranked. Every sort is one stated fact.
+- People's titles show the role part of their public LinkedIn headline ("CRO @ Headway | ex-Bain" reads "CRO"); the stored data is unchanged.
+- A role counts as Unverified only after it misses a scheduled refresh (the CMC's interval plus 3 days, at least 14), so a monthly refresh doesn't hide roles mid-month.
 
 ## Removed
 

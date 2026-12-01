@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useBridge } from "./lib/store";
+import { REMOVE_URL } from "./lib/compute";
 import { BridgeMark } from "./components/ui";
 import { Icon } from "./components/icons";
 import PersonDrawer from "./components/PersonDrawer";
@@ -135,7 +136,7 @@ function Shell() {
           <span>Unicorn Bridge · CBS Prompt to Product, Team 12</span>
           <span>Public professional information only. Every fact shows its source and date.</span>
           <span style={{ flex: 1 }} />
-          <Link to="/remove">Listed here? Ask to be removed</Link>
+          <a href={REMOVE_URL}>Listed here? Ask to be removed</a>
           {isTeam && <Link to="/team">Product team view</Link>}
         </div>
       </footer>

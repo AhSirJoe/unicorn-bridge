@@ -3,7 +3,7 @@ import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
 import { useBridge, useToast } from "../lib/store";
 import { fnName, fnShort } from "../data/helpers";
 import type { CompanyEngagement, Role } from "../data/types";
-import { billions, cbsTieCount, companyPattern, fmtDate, functionsHired, monthsSinceRound, money, newRoles30d, peersAt, peopleAt, peopleCards, roleStatus, roundDateLabel, stepUp, TIE_RULE, tieCountsByType, valuationChange, verifiedLabel, isUpcoming } from "../lib/compute";
+import { UNVERIFIED_AFTER_DAYS, billions, cbsCountLabel, companyPattern, displayTitle, fmtDate, functionsHired, monthsSinceRound, money, newRoles30d, peersAt, peopleAt, peopleCards, roleStatus, roundDateLabel, stepUp, TIE_RULE, tieCountsByType, valuationChange, verifiedLabel, isUpcoming } from "../lib/compute";
 import { Avatar, CompanyLogo, ExtLink, Source, VisaLabel } from "../components/ui";
 import { Icon } from "../components/icons";
 import PersonCard from "../components/PersonCard";
@@ -107,7 +107,7 @@ export default function CompanyPage() {
               </span>
             )}
             <span className="ctag cbs">
-              {cbsTieCount(c.id, db)} CBS {cbsTieCount(c.id, db) === 1 ? "person" : "people"}
+              {cbsCountLabel(c.id, db)}
             </span>
             {c.linkedinUrl && (
               <ExtLink href={c.linkedinUrl} className="ctag li">
@@ -385,7 +385,7 @@ export default function CompanyPage() {
                           </button>
                           <span className="pill peer">Classmate</span>
                         </div>
-                        <div className="ttl">{person.currentTitle || position.title}</div>
+                        <div className="ttl">{displayTitle(person, position)}</div>
                         <div className="small muted">Current CBS student</div>
                         <div className="cardsrc">
                           <ExtLink href={position.sourceUrl}>LinkedIn</ExtLink> · verified {fmtDate(position.lastVerified, { month: "short", day: "numeric" })}
@@ -524,7 +524,7 @@ function RoleRow({ r, onFlag, needsVisa, cbsHere }: { r: Role; onFlag: () => voi
         </div>
       </div>
       <div className="right">
-        {status === "Live" ? <span className="pill good">Live</span> : <span className="pill grey" title="Not re-verified in the last 14 days">Unverified</span>}
+        {status === "Live" ? <span className="pill good">Live</span> : <span className="pill grey" title={`Not re-verified in the last ${UNVERIFIED_AFTER_DAYS} days`}>Unverified</span>}
       </div>
       {cbsHere && cbsHere.length > 0 && (
         <p className="small cbshere" style={{ gridColumn: "1 / -1" }}>

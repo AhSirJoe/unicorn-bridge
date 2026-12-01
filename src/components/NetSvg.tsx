@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Company } from "../data/types";
-import { initials, TIE_RULE, type PersonCardData } from "../lib/compute";
+import { displayTitle, initials, TIE_RULE, type PersonCardData } from "../lib/compute";
 
 export interface PeerNode {
   key: string;
@@ -170,7 +170,7 @@ export function NetSvg({
                   onMouseEnter={() => setHover(n.id)}
                   onMouseLeave={() => setHover(null)}
                 >
-                  <title>{`${n.p.person.name}, ${n.p.person.currentTitle || n.p.position.title}. ${n.p.tie.reasons[0]?.text ?? ""}`}</title>
+                  <title>{`${n.p.person.name}, ${displayTitle(n.p.person, n.p.position)}. ${n.p.tie.reasons[0]?.text ?? ""}`}</title>
                   <circle cx={n.x} cy={n.y} r={nodeR} />
                   <text x={n.x} y={n.y + 3.8}>
                     {initials(n.p.person.name)}

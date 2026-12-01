@@ -6,6 +6,7 @@ import { mapGroups } from "../lib/match";
 import { fnShort } from "../data/helpers";
 import { TiePill } from "../components/ui";
 import { NetSvg, TieLegend } from "../components/NetSvg";
+import { Icon } from "../components/icons";
 
 const LABEL_ORDER = { Strong: 3, Warm: 2, Light: 1, None: 0 } as const;
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -13,7 +14,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 
 /** Requirement 6: you at the center, the CBS people you can reach, and the companies they open. */
 export default function NetworkMap() {
-  const { db, profile, mySaved } = useBridge();
+  const { db, profile, mySaved, toggleSave } = useBridge();
   const fns = (profile?.targetFunctions ?? []).map(fnShort);
   const [params, setParams] = useSearchParams();
   const [scope, setScope] = useState<"hiring" | "pipeline">(params.get("scope") === "pipeline" ? "pipeline" : "hiring");
@@ -139,6 +140,9 @@ export default function NetworkMap() {
                 <Link to={`/companies/${selected.c.id}`} className="btn sm">
                   Open company page
                 </Link>
+                <button className="btn ghost sm" aria-pressed={savedIds.has(selected.c.id)} onClick={() => toggleSave(selected.c.id)}>
+                  {Icon.heart(savedIds.has(selected.c.id))} {savedIds.has(selected.c.id) ? "In your pipeline" : "Save to pipeline"}
+                </button>
                 <button className="btn ghost sm" onClick={() => setSel(null)}>
                   Show the whole map
                 </button>

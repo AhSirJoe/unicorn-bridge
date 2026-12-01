@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useBridge, useToast } from "../lib/store";
 import type { FlagTarget } from "../data/types";
 import { Dialog } from "./ui";
-import { peopleAt } from "../lib/compute";
+import { displayTitle, peopleAt } from "../lib/compute";
 
 const FIELDS: Record<FlagTarget, string[]> = {
   Company: ["Funding or round", "Valuation", "Description", "Stage", "Careers page", "Something else"],
@@ -58,7 +58,7 @@ export default function FlagDialog({ companyId, initial, onClose }: { companyId:
               <optgroup label="A person">
                 {people.map(({ person, position }) => (
                   <option key={person.id} value={`Person:${person.id}`}>
-                    {person.name}, {person.currentTitle || position.title}
+                    {person.name}, {displayTitle(person, position)}
                   </option>
                 ))}
               </optgroup>

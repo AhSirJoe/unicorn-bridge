@@ -287,7 +287,8 @@ export function buildBundle(input: SeedInput): { bundle: SeedBundle; report: Imp
         source: "CBS event listing",
         source_url: a.source_url || "",
         // Verified when the event happened, or today for a talk that's still ahead.
-        last_verified: a.event_date && a.event_date.slice(0, 7) <= new Date().toISOString().slice(0, 7) ? `${a.event_date}${a.event_date.length === 7 ? "-01" : ""}` : new Date().toISOString().slice(0, 10),
+        // Compared by full date, so a talk later this month is never "verified" in the future.
+        last_verified: ((d, today) => (d && d <= today ? d : today))(a.event_date ? `${a.event_date}${a.event_date.length === 7 ? "-01" : ""}` : "", new Date().toISOString().slice(0, 10)),
         opted_out: 0,
       };
       people.push(person);

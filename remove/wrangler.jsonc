@@ -1,0 +1,10 @@
+{
+  // The public "Ask to be removed" page. It runs outside Cloudflare Access (unlike the app),
+  // so anyone listed can reach it without a Columbia email. It writes to the app's database.
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "unicorn-bridge-remove",
+  "main": "worker.ts",
+  "compatibility_date": "2026-11-01",
+  "d1_databases": [{ "binding": "DB", "database_name": "bridge", "database_id": "120a29ce-c961-45b9-a62f-6c01338085e5" }],
+  "observability": { "enabled": true }
+}

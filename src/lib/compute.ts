@@ -1,6 +1,7 @@
 /*
  * Computed values. Nothing here uses AI and nothing ranks students or scores companies.
- *  - Role status: Live if verified in the last 14 days, Unverified if not (closed roles never reach the app).
+ *  - Role status: Live until a role misses a scheduled refresh (the CMC's interval plus 3 days, at least 14 days), then Unverified.
+ *    Closed roles never reach the app.
  *  - Momentum: months since the last round, step-up vs the prior round, valuation change. Facts only.
  *  - Tie strength (orders people cards for one student, never shown to anyone else):
  *      CBS link: CBS-affiliated 2, CBS speaker 1
@@ -13,7 +14,13 @@ import type { Db } from "./store";
 import { CLUBS, clubShort, employerDisplay, employerKey, fnName } from "../data/helpers";
 
 export const DAY = 86_400_000;
-export const UNVERIFIED_AFTER_DAYS = 14;
+/** The public opt-out page. It runs outside Columbia sign-in, so anyone listed can reach it. */
+export const REMOVE_URL = "https://unicorn-bridge-remove.ahsirjoe.workers.dev/";
+/** Days before a role counts as Unverified. Follows the CMC's refresh interval, so a monthly refresh doesn't hide roles mid-month. */
+export let UNVERIFIED_AFTER_DAYS = 14;
+export const setRefreshInterval = (days: number | null | undefined) => {
+  UNVERIFIED_AFTER_DAYS = Math.max(14, (Number(days) || 0) + 3);
+};
 
 export const daysSince = (iso: string, now = new Date()) =>
   Math.floor((now.getTime() - new Date(iso.length === 10 ? iso + "T12:00:00" : iso).getTime()) / DAY);
@@ -96,6 +103,13 @@ export const affsOf = (personId: string, affs: Affiliation[]) => affs.filter((a)
 
 /** People with a CBS tie here (CBS-affiliated or CBS speakers). The same count for every student. */
 export const cbsTieCount = (companyId: string, db: Pick<Db, "people" | "positions">) => peopleAt(companyId, db).length;
+/** "3 CBS people · 1 speaker": alumni and event speakers counted apart, matching the tiles on the company page. */
+export function cbsCountLabel(companyId: string, db: Pick<Db, "people" | "positions">): string {
+  const cbs = peopleAt(companyId, db, ["cbs"]).length;
+  const spk = peopleAt(companyId, db, ["speaker"]).length;
+  const parts = [cbs ? `${cbs} CBS ${cbs === 1 ? "person" : "people"}` : "", spk ? `${spk} ${cbs ? "" : "CBS "}${spk === 1 ? "speaker" : "speakers"}` : ""].filter(Boolean);
+  return parts.join(" · ") || "0 CBS people";
+}
 
 const PROGRAM_SHORT: [RegExp, string][] = [
   [/exchange/i, "exchange"], // before "executive mba": an LBS EMBA on a CBS exchange term is not a CBS EMBA
@@ -112,7 +126,8 @@ export function cbsLabel(p: Person): string {
   return prog ? `CBS ${prog} '${p.cbsClassYear.slice(-2)}` : "CBS";
 }
 export const isVerifiedCbs = (p: Person) => !!(p.cbsProgram && p.cbsClassYear);
-export const displayTitle = (p: Person, pos: Position) => p.currentTitle || pos.title || p.headline || "";
+/** The role part of a public title (cleaned on the server); "Team member" when the profile gives none. */
+export const displayTitle = (p: Person, pos: Position) => p.currentTitle || pos.title || p.headline || "Team member";
 export const isAwayFromNyc = (p: Person) => !!p.location && !/new york|nyc|brooklyn/i.test(p.location);
 
 /** Classmates who opted in and worked or interned at this company. */

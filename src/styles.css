@@ -213,7 +213,7 @@ main { padding: 24px 0 80px; min-height: calc(100vh - var(--bar-h) - 60px); }
 .setup h1 { font-size: 34px; font-weight: 700; }
 .setup .steps { display: flex; flex-direction: column; gap: 26px; margin-top: 26px; }
 .setup .q { display: flex; flex-direction: column; gap: 10px; }
-.setup .q > label, .setup .q > .qlabel { font-family: var(--display); font-size: 19px; font-weight: 600; }
+.setup .q > label:not(.check), .setup .q > .qlabel { font-family: var(--display); font-size: 19px; font-weight: 600; }
 .setup .privacy { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; color: var(--ink-2); background: var(--good-soft); border-radius: 10px; padding: 12px 14px; }
 .setup .privacy svg { color: var(--good); flex: none; margin-top: 2px; }
 .combo { position: relative; }

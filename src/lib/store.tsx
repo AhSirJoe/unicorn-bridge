@@ -3,6 +3,7 @@
  * saves, sends or logs is stored securely on the server and shared counts are real.
  * Writes update the screen right away, then sync with the server.
  */
+import { setRefreshInterval } from "./compute";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import type {
   Affiliation,
@@ -41,7 +42,7 @@ export interface Db {
   peers: Peer[];
   busy: Set<string>;
   companyReplies30: Record<string, number>;
-  settings: { busyThreshold: number };
+  settings: { busyThreshold: number; refreshEveryDays?: number };
   rolesRefreshedAt: string | null;
 }
 
@@ -104,6 +105,7 @@ function useBridgeState() {
         return;
       }
       const d = await api<DataResponse>("/api/data");
+      setRefreshInterval(d.settings?.refreshEveryDays);
       setUser(d.me);
       setIsTeam(d.isTeam);
       setDb({

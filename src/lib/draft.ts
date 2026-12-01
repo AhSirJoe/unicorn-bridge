@@ -156,11 +156,14 @@ function shortBackground(profile: Profile, tie: Tie): string {
   return tie.sharedEmployers.length ? "" : `${emp}`;
 }
 
+const ROLE_WORD = /\b(manager|director|head|lead|vp|vice president|chief|officer|associate|analyst|engineer|strategist|executive|founder|co-founder|ceo|coo|cfo|cto|cro|cmo|cpo|president|partner|principal|consultant|specialist|advisor|intern|recruiter|scientist|designer|architect|generalist|gm)\b/i;
+
 /** The connection, said plainly: why this person, in one sentence. Only claims what the tie data shows. */
 function relevance(d: DraftInput, withRole = true): string {
   const { tie, position, company, title } = d;
   const t = (title || "").split(/,| - | – | \| | \(/)[0].trim();
-  const asRole = withRole && t && t.length <= 42 ? ` as ${/^[AEIOU]/i.test(t) ? "an" : "a"} ${t}` : "";
+  // Only name a real job title ("as a Chief of Staff"); a bare function or headline ("Product", "Doing cool things") reads oddly.
+  const asRole = withRole && t && t.length <= 42 && ROLE_WORD.test(t) && !/^team member$/i.test(t) ? ` as ${/^[AEIOU]/i.test(t) ? "an" : "a"} ${t}` : "";
   const emp = tie.sharedEmployers[0];
   const club = tie.sharedClubs[0]?.club;
   if (emp && position.kind === "cbs") return `We share CBS and ${emp} roots, and your move to ${company.name}${asRole} is exactly the path I hope to take.`;

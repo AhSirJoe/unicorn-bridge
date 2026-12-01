@@ -14,6 +14,7 @@ import { refreshRoles } from "./roles";
 import { parseResume } from "./resume";
 import { csvOf, exportTables } from "./export";
 import { clearDemoActivity, seedDemoActivity } from "./demo";
+import { cleanTitle } from "../shared/titles";
 import type { Env } from "./env";
 
 type Ctx = { req: Request; env: Env; url: URL; who: Identity | null; params: Record<string, string>; exec: ExecutionContext };
@@ -160,10 +161,20 @@ on("GET", "/api/data", async ({ env, who }) => {
   affiliations.results = affiliations.results.filter((a) => visiblePeople.has(a.person_id as string));
   engagements.results = keep(engagements.results);
   const p = (profile.results[0] ?? null) as Record<string, string> | null;
+  // Show the role part of LinkedIn headlines ("CRO @ Headway | ex-Bain" -> "CRO"); the card names the company.
+  const coName = new Map(companies.results.map((c) => [c.id as string, c.name as string]));
+  const personCo = new Map<string, string>();
+  for (const x of positions.results) if (!personCo.has(x.person_id as string)) personCo.set(x.person_id as string, coName.get(x.company_id as string) ?? "");
+  for (const x of people.results) {
+    const co = personCo.get(x.id as string) ?? "";
+    x.current_title = cleanTitle(x.current_title as string, co) || null;
+    x.headline = cleanTitle(x.headline as string, co) || null;
+  }
+  for (const x of positions.results) x.title = cleanTitle(x.title as string, coName.get(x.company_id as string)) || null;
   return json({
     me: { ...me, resumeKey: undefined },
     isTeam: who!.isTeam,
-    settings: { busyThreshold: threshold },
+    settings: { busyThreshold: threshold, refreshEveryDays: Number((await env.DB.prepare("SELECT value FROM setting WHERE key = 'refresh_every_days'").first<{ value: string }>())?.value ?? 30) },
     rolesRefreshedAt: (lastRun.results[0] as { finished_at?: string } | undefined)?.finished_at ?? null,
     companies: companies.results.map(companyOut),
     roles: roles.results.map(roleOut),
@@ -427,7 +438,7 @@ on("POST", "/api/events", async ({ req, env, who }) => {
   return json({ ok: true });
 });
 
-/* ---------- Removal requests: open to anyone listed (Access bypass on /remove and this path) ---------- */
+/* ---------- Removal requests. The public page (remove/worker.ts) runs outside Access; this path serves local development ---------- */
 on("POST", "/api/removal", async ({ req, env }) => {
   const b = (await req.json()) as Record<string, string>;
   if (!b.name?.trim()) return err(400, "Please give your name");
@@ -452,6 +463,13 @@ on("GET", "/api/cmc", async ({ env }) => {
   const refreshEveryDays = Number((await env.DB.prepare("SELECT value FROM setting WHERE key = 'refresh_every_days'").first<{ value: string }>())?.value ?? 30);
   const lastRefresh = (await env.DB.prepare("SELECT finished_at FROM refresh_run WHERE kind = 'roles' AND finished_at IS NOT NULL ORDER BY finished_at DESC LIMIT 1").first<{ finished_at: string }>())?.finished_at ?? null;
   const demo = (await env.DB.prepare("SELECT COUNT(*) AS n FROM app_user WHERE id LIKE 'demo-%'").first<{ n: number }>())?.n ?? 0;
+  // Real students only, so the page can say plainly how much of what it shows is simulated.
+  const real = await env.DB.prepare(
+    `SELECT (SELECT COUNT(*) FROM profile WHERE user_id NOT LIKE 'demo-%') AS students,
+      (SELECT COUNT(*) FROM interaction WHERE type = 'Message sent' AND date >= ? AND user_id NOT LIKE 'demo-%') AS messages7,
+      (SELECT COUNT(*) FROM interest WHERE removed IS NULL AND user_id NOT LIKE 'demo-%') AS interest,
+      (SELECT COUNT(DISTINCT user_id) FROM interaction WHERE date >= ? AND user_id NOT LIKE 'demo-%') AS weeklyActive`
+  ).bind(week, week).first<Record<string, number>>();
   const [perCompany, tied, busy, students] = await env.DB.batch<Record<string, unknown>>([
     env.DB.prepare(
       `SELECT c.id, c.name, c.stage, c.open_nyc_business_roles AS roles,
@@ -481,6 +499,7 @@ on("GET", "/api/cmc", async ({ env }) => {
     studentsSetUp: (students.results[0] as { n: number }).n,
     noOutreach90: rows.filter((r) => !r.last_outreach || String(r.last_outreach) < ninety).length,
     demoStudents: demo,
+    real,
     rows,
   });
 });
@@ -493,13 +512,18 @@ on("GET", "/api/team/overview", async ({ env }) => {
     env.DB.prepare("SELECT * FROM refresh_run ORDER BY started_at DESC LIMIT 10"),
     env.DB.prepare("SELECT * FROM speaker_candidate ORDER BY CASE decision WHEN 'review' THEN 0 WHEN 'add_company' THEN 1 WHEN 'approved' THEN 2 ELSE 3 END, event_date DESC"),
     env.DB.prepare("SELECT * FROM import_run ORDER BY at DESC LIMIT 5"),
+    // Real students only: simulated demo students (ids "demo-…") never count toward the metrics.
     env.DB.prepare(
-      `SELECT (SELECT COUNT(*) FROM app_user) AS signed_in, (SELECT COUNT(*) FROM profile) AS set_up,
-        (SELECT COUNT(DISTINCT user_id) FROM saved) AS saved_one, (SELECT COUNT(DISTINCT user_id) FROM usage_event WHERE type = 'draft_opened') AS drafted,
-        (SELECT COUNT(*) FROM interaction WHERE type = 'Message sent') AS sent, (SELECT COUNT(*) FROM interaction WHERE type = 'Reply') AS replies,
-        (SELECT COUNT(*) FROM interaction WHERE type = 'Coffee chat') AS chats, (SELECT COUNT(*) FROM interest WHERE removed IS NULL) AS interest,
-        (SELECT COUNT(DISTINCT user_id) FROM interaction WHERE date >= datetime('now','-7 days')) AS weekly_active`
-    ),
+      `SELECT (SELECT COUNT(*) FROM app_user WHERE id NOT LIKE 'demo-%') AS signed_in, (SELECT COUNT(*) FROM profile WHERE user_id NOT LIKE 'demo-%') AS set_up,
+        (SELECT COUNT(DISTINCT user_id) FROM saved WHERE user_id NOT LIKE 'demo-%') AS saved_one,
+        (SELECT COUNT(DISTINCT user_id) FROM usage_event WHERE type = 'draft_opened' AND user_id NOT LIKE 'demo-%') AS drafted,
+        (SELECT COUNT(DISTINCT user_id) FROM interaction WHERE type = 'Message sent' AND user_id NOT LIKE 'demo-%') AS sent_any,
+        (SELECT COUNT(*) FROM interaction WHERE type = 'Message sent' AND user_id NOT LIKE 'demo-%') AS sent,
+        (SELECT COUNT(*) FROM interaction WHERE type = 'Reply' AND user_id NOT LIKE 'demo-%') AS replies,
+        (SELECT COUNT(*) FROM interaction WHERE type = 'Coffee chat' AND user_id NOT LIKE 'demo-%') AS chats,
+        (SELECT COUNT(*) FROM interest WHERE removed IS NULL AND user_id NOT LIKE 'demo-%') AS interest,
+        (SELECT COUNT(DISTINCT user_id) FROM interaction WHERE date >= ? AND user_id NOT LIKE 'demo-%') AS weekly_active`
+    ).bind(new Date(Date.now() - 7 * 864e5).toISOString()),
     env.DB.prepare(
       `SELECT (SELECT COUNT(*) FROM role WHERE business = 1 AND closed_at IS NULL) AS open_roles,
         (SELECT COUNT(*) FROM role WHERE business = 1 AND closed_at IS NULL AND last_verified < date('now','-14 days')) AS unverified_roles,

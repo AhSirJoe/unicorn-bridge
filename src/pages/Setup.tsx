@@ -370,7 +370,7 @@ export default function Setup() {
             )}
             <div className="privacy">
               {Icon.shield()}
-              <span>Used only to write your messages. Never shared with employers.</span>
+              <span>Your background is used only to write your messages. Your resume reaches an employer only if you join that company's interest list and agree.</span>
             </div>
           </div>
 

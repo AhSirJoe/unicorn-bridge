@@ -3,7 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useBridge, useToast } from "../lib/store";
 import { FUNCTIONS, SECTORS, fnName, fnShort } from "../data/helpers";
 import type { Company, JobType, VisaStated } from "../data/types";
-import { FUNDING_BANDS, billions, money, roundDateLabel, stepUp } from "../lib/compute";
+import { FUNDING_BANDS, billions, cbsCountLabel, money, roundDateLabel, stepUp } from "../lib/compute";
 import { SORTS, companyRows, inSectors, sortRows } from "../lib/match";
 import { CompanyLogo, Dialog, TiePill, VisaLabel } from "../components/ui";
 import { Icon } from "../components/icons";
@@ -250,7 +250,7 @@ export default function Directory() {
                 </button>
               </div>
             )}
-            {rows.map(({ c, ties, best, hired, visa, live, targetRoles, peers }) => {
+            {rows.map(({ c, best, hired, visa, live, targetRoles, peers }) => {
               const saved = !!savedFor(c.id);
               const step = stepUp(c);
               return (
@@ -293,13 +293,13 @@ export default function Directory() {
                       {!c.ats && <span className="tag">No public job board</span>}
                       {db.engagements.some((e) => e.companyId === c.id) && (
                         <span className="tag cbsdna" title="Has held info sessions or hosted visits for CBS students">
-                          Recruits at CBS · {db.engagements.filter((e) => e.companyId === c.id).length} events
+                          Recruits at CBS · {((n) => `${n} ${n === 1 ? "event" : "events"}`)(db.engagements.filter((e) => e.companyId === c.id).length)}
                         </span>
                       )}
                     </div>
                     <div className="meta">
                       <span className="ties">
-                        {Icon.people()} {ties} CBS {ties === 1 ? "person" : "people"}
+                        {Icon.people()} {cbsCountLabel(c.id, db)}
                         {peers.length ? ` · ${peers.length} ${peers.length === 1 ? "classmate" : "classmates"}` : ""}
                       </span>
                       <VisaLabel v={visa} />
