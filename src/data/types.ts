@@ -162,6 +162,7 @@ export interface Saved {
   stage: PipelineStage;
   dateSaved: ISOTime;
   stageChanged: ISOTime;
+  sortOrder?: number | null; // the student's own priority order in the pipeline (null = not placed yet)
 }
 
 export const INTERACTION_TYPES = ["Message sent", "Reply", "Coffee chat", "Follow-up"] as const;

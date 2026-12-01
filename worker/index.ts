@@ -59,17 +59,17 @@ export default {
   },
   // The cron fires daily; the refresh runs only when the CMC's chosen interval has passed.
   async scheduled(_event: ScheduledController, env: Env, exec: ExecutionContext) {
-    const every = Number((await env.DB.prepare("SELECT value FROM setting WHERE key = 'refresh_every_days'").first<{ value: string }>())?.value ?? 7);
+    const every = Number((await env.DB.prepare("SELECT value FROM setting WHERE key = 'refresh_every_days'").first<{ value: string }>())?.value ?? 30);
     const last = (await env.DB.prepare("SELECT finished_at FROM refresh_run WHERE kind = 'roles' AND finished_at IS NOT NULL ORDER BY finished_at DESC LIMIT 1").first<{ finished_at: string }>())?.finished_at;
     if (last && Date.now() - new Date(last).getTime() < every * 864e5 - 36e5) return;
     exec.waitUntil(refreshRoles(env).then((s) => console.log("Scheduled roles refresh", JSON.stringify(s))));
   },
 } satisfies ExportedHandler<Env>;
 
-/** The CMC's inclusion bar for companies: total raised, in $M (default $100M). */
+/** The CMC's inclusion bar for companies: total raised, in $M (default $50M). */
 async function minRaisedMusd(env: Env) {
   const v = (await env.DB.prepare("SELECT value FROM setting WHERE key = 'min_raised_musd'").first<{ value: string }>())?.value;
-  return v === undefined ? 100 : Number(v) || 0;
+  return v === undefined ? 50 : Number(v) || 0;
 }
 
 /* ---------- Session ---------- */
@@ -156,7 +156,8 @@ on("GET", "/api/data", async ({ env, who }) => {
   positions.results = keep(positions.results);
   const visiblePeople = new Set(positions.results.map((x) => x.person_id as string));
   people.results = people.results.filter((x) => visiblePeople.has(x.id as string));
-  affiliations.results = keep(affiliations.results);
+  // Speaker ties hang off people, not companies: keep those whose person is still visible.
+  affiliations.results = affiliations.results.filter((a) => visiblePeople.has(a.person_id as string));
   engagements.results = keep(engagements.results);
   const p = (profile.results[0] ?? null) as Record<string, string> | null;
   return json({
@@ -179,7 +180,7 @@ on("GET", "/api/data", async ({ env, who }) => {
       userId: r.id, name: [r.first_name, r.last_name].filter(Boolean).join(" "), program: r.program, classYear: r.class_year, employers: parse<string[]>(r.past_employers as string, []),
     })),
     profile: p ? profileOut(p) : null,
-    saved: saved.results.map((s: Record<string, unknown>) => ({ id: s.id, companyId: s.company_id, stage: s.stage, dateSaved: s.date_saved, stageChanged: s.stage_changed })),
+    saved: saved.results.map((s: Record<string, unknown>) => ({ id: s.id, companyId: s.company_id, stage: s.stage, dateSaved: s.date_saved, stageChanged: s.stage_changed, sortOrder: s.sort_order ?? null })),
     interactions: mine.results.map(interactionOut),
     interest: interest.results.map((i: Record<string, unknown>) => ({
       id: i.id, companyId: i.company_id, resumeName: i.resume_name, resumeSize: i.resume_size, consentToShare: !!i.consent, joined: i.joined, removed: i.removed,
@@ -299,6 +300,15 @@ on("POST", "/api/saved", async ({ req, env, who }) => {
   }
   await env.DB.prepare("INSERT INTO saved (id, user_id, company_id, stage, date_saved, stage_changed) VALUES (?, ?, ?, 'Saved', ?, ?)").bind(uid("sv"), me.id, companyId, nowIso(), nowIso()).run();
   return json({ saved: true });
+});
+
+/** The student's own priority order for their pipeline: the full list of company ids, top first. */
+on("PUT", "/api/saved-order", async ({ req, env, who }) => {
+  const me = await userFor(env, who!.email);
+  const { companyIds } = (await req.json()) as { companyIds: string[] };
+  if (!Array.isArray(companyIds) || companyIds.length > 500) return err(400, "Send the list of company ids");
+  await env.DB.batch(companyIds.map((id, i) => env.DB.prepare("UPDATE saved SET sort_order = ? WHERE user_id = ? AND company_id = ?").bind(i, me.id, id)));
+  return json({ ok: true });
 });
 
 on("PUT", "/api/saved/:companyId", async ({ req, env, who, params }) => {
@@ -439,7 +449,7 @@ on("GET", "/api/cmc", async ({ env }) => {
   const ninety = new Date(Date.now() - 90 * 864e5).toISOString();
   const minRaised = await minRaisedMusd(env);
   const totalCompanies = (await env.DB.prepare("SELECT COUNT(*) AS n FROM company").first<{ n: number }>())?.n ?? 0;
-  const refreshEveryDays = Number((await env.DB.prepare("SELECT value FROM setting WHERE key = 'refresh_every_days'").first<{ value: string }>())?.value ?? 7);
+  const refreshEveryDays = Number((await env.DB.prepare("SELECT value FROM setting WHERE key = 'refresh_every_days'").first<{ value: string }>())?.value ?? 30);
   const lastRefresh = (await env.DB.prepare("SELECT finished_at FROM refresh_run WHERE kind = 'roles' AND finished_at IS NOT NULL ORDER BY finished_at DESC LIMIT 1").first<{ finished_at: string }>())?.finished_at ?? null;
   const demo = (await env.DB.prepare("SELECT COUNT(*) AS n FROM app_user WHERE id LIKE 'demo-%'").first<{ n: number }>())?.n ?? 0;
   const [perCompany, tied, busy, students] = await env.DB.batch<Record<string, unknown>>([
@@ -568,7 +578,7 @@ on("PUT", "/api/team/settings", async ({ req, env }) => {
   const out: Record<string, number> = {};
   if (b.busyThreshold !== undefined) await put("busy_threshold", (out.busyThreshold = Math.max(1, Math.min(50, Math.round(Number(b.busyThreshold) || 5)))));
   if (b.minRaisedMusd !== undefined) await put("min_raised_musd", (out.minRaisedMusd = Math.max(0, Math.min(100000, Math.round(Number(b.minRaisedMusd) || 0)))));
-  if (b.refreshEveryDays !== undefined) await put("refresh_every_days", (out.refreshEveryDays = [1, 7, 14, 30].includes(Number(b.refreshEveryDays)) ? Number(b.refreshEveryDays) : 7));
+  if (b.refreshEveryDays !== undefined) await put("refresh_every_days", (out.refreshEveryDays = [1, 7, 14, 30].includes(Number(b.refreshEveryDays)) ? Number(b.refreshEveryDays) : 30));
   return json(out);
 }, "team");
 

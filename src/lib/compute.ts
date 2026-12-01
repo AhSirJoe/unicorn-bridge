@@ -146,6 +146,9 @@ export const monthYear = (iso: string | null) => {
   return d.toLocaleDateString("en-US", { month: "short", year: "numeric" });
 };
 
+/** An event later than this month (YYYY-MM or a full date): speakers are "speaking at", not "spoke at". */
+export const isUpcoming = (date: string | null | undefined) => !!date && date.slice(0, 7) > new Date().toISOString().slice(0, 7);
+
 export function tieFor(person: Person, position: Position, profile: Profile | null, affiliations: Affiliation[]): Tie {
   const events = affsOf(person.id, affiliations);
   const cbsLink: 0 | 1 | 2 = position.kind === "cbs" ? 2 : position.kind === "speaker" || events.length ? 1 : 0;
@@ -158,7 +161,7 @@ export function tieFor(person: Person, position: Position, profile: Profile | nu
   const label = strength >= 3 ? "Strong" : strength === 2 ? "Warm" : strength === 1 ? "Light" : "None";
 
   const reasons: TieReason[] = [];
-  for (const a of sharedClubs) reasons.push({ kind: "club", text: `Spoke at the ${clubShort(a.club!)}, which you're in${a.eventDate ? ` (${monthYear(a.eventDate)})` : ""}` });
+  for (const a of sharedClubs) reasons.push({ kind: "club", text: `${isUpcoming(a.eventDate) ? "Speaking at" : "Spoke at"} the ${clubShort(a.club!)}, which you're in${a.eventDate ? ` (${monthYear(a.eventDate)})` : ""}` });
   if (sharedEmployers.length) reasons.push({ kind: "employer", text: `You both worked at ${sharedEmployers.join(" and ")}` });
   if (sameFunction) reasons.push({ kind: "function", text: `Works in ${fnName(person.functionId!)}, a function you're targeting` });
   if (position.kind === "cbs") reasons.push({ kind: "cbs", text: isVerifiedCbs(person) ? `${cbsLabel(person)}` : "Listed on LinkedIn as CBS-affiliated" });
@@ -168,7 +171,8 @@ export function tieFor(person: Person, position: Position, profile: Profile | nu
       const when = a.eventDate ? ` (${monthYear(a.eventDate)})` : "";
       const isClub = !!a.club && CLUBS.some((c) => c.id === a.club);
       const name = a.eventName ? (/info session|visit|panel|talk|dinner|trek/i.test(a.eventName) && !/^the /i.test(a.eventName) ? `the ${a.eventName}` : a.eventName) : "a CBS event";
-      reasons.push({ kind: "speaker", text: isClub ? `Spoke at a ${clubShort(a.club!)} event: ${a.eventName}${when}` : `Spoke at ${name}${when}` });
+      const verb = isUpcoming(a.eventDate) ? "Speaking at" : "Spoke at";
+      reasons.push({ kind: "speaker", text: isClub ? `${verb} a ${clubShort(a.club!)} event: ${a.eventName}${when}` : `${verb} ${name}${when}` });
     }
   const primary = KIND_ORDER.find((k) => reasons.some((r) => r.kind === k)) ?? null;
   return { cbsLink, sharedGround, strength, label, reasons, primary, sharedEmployers, sharedClubs, sameFunction, events };
@@ -306,6 +310,6 @@ export const tieClass = (t: Pick<Tie, "label">) => t.label.toLowerCase();
 
 export function cbsLine(d: Pick<PersonCardData, "person" | "position">) {
   if (d.position.kind === "peer") return "Current CBS student";
-  if (d.position.kind === "speaker") return d.person.cbsProgram && /^columbia\b/i.test(d.person.cbsProgram) ? `${cbsLabel(d.person)} · spoke at a CBS event` : "Spoke at a CBS event";
+  if (d.position.kind === "speaker") return d.person.cbsProgram && /^columbia\b/i.test(d.person.cbsProgram) ? `${cbsLabel(d.person)} · CBS event speaker` : "CBS event speaker";
   return cbsLabel(d.person);
 }

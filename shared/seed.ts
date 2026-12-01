@@ -286,7 +286,8 @@ export function buildBundle(input: SeedInput): { bundle: SeedBundle; report: Imp
         function: personFunctionByRules(a.speaker_title),
         source: "CBS event listing",
         source_url: a.source_url || "",
-        last_verified: a.event_date ? `${a.event_date}${a.event_date.length === 7 ? "-01" : ""}` : "2026-11-30",
+        // Verified when the event happened, or today for a talk that's still ahead.
+        last_verified: a.event_date && a.event_date.slice(0, 7) <= new Date().toISOString().slice(0, 7) ? `${a.event_date}${a.event_date.length === 7 ? "-01" : ""}` : new Date().toISOString().slice(0, 10),
         opted_out: 0,
       };
       people.push(person);

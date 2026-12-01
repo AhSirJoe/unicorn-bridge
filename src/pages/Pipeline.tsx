@@ -17,6 +17,7 @@ import { Icon } from "../components/icons";
 type Row = {
   c: Company;
   savedAt: string;
+  order: number | null;
   people: PersonRow[];
   last: string | null; // latest activity at this company
   counts: Record<ContactStage, number>;
@@ -36,12 +37,14 @@ const STATUS_CLASS: Record<RoleStatus, string> = { Interested: "r0", Applied: "r
 type Filter = "all" | "due" | "responded" | "applied";
 
 export default function Pipeline() {
-  const { db, profile, mySaved, myInteractions, contacts, roleTracks, setContact, setRoleStatus, toggleSave, logInteraction, updateInteraction } = useBridge();
+  const { db, profile, mySaved, myInteractions, contacts, roleTracks, setContact, setRoleStatus, reorderSaved, toggleSave, logInteraction, updateInteraction } = useBridge();
   const toast = useToast();
   const [params, setParams] = useSearchParams();
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
-  const [sort, setSort] = useState<"recent" | "name" | "responses">("recent");
+  const [sort, setSort] = useState<"mine" | "recent" | "name" | "responses">("mine");
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [overId, setOverId] = useState<string | null>(null);
   const [open, setOpen] = useState<Set<string>>(new Set());
   const today = todayISO();
 
@@ -71,7 +74,7 @@ export default function Pipeline() {
         const counts = { "Reached out": 0, "Has responded": 0, "Chat scheduled": 0 } as Record<ContactStage, number>;
         people.forEach((p) => counts[p.stage]++);
         const dues = people.map((p) => p.dueOn?.followUpDue).filter(Boolean).sort() as string[];
-        return { c, savedAt: s.dateSaved, people, last: log[0]?.date ?? null, counts, nextDue: dues[0] ?? null };
+        return { c, savedAt: s.dateSaved, order: s.sortOrder ?? null, people, last: log[0]?.date ?? null, counts, nextDue: dues[0] ?? null };
       });
   }, [db.companies, mySaved, myInteractions, contacts]);
 
@@ -84,7 +87,10 @@ export default function Pipeline() {
       filter === "due" ? !!r.nextDue && r.nextDue <= today : filter === "responded" ? r.counts["Has responded"] + r.counts["Chat scheduled"] > 0 : filter === "applied" ? tracked(r.c.id).some((t) => t.status !== "Interested") : true
     )
     .sort((a, b) =>
-      sort === "name"
+      sort === "mine"
+        ? // Your order; companies you haven't placed yet sit on top, newest first.
+          (a.order ?? -1) - (b.order ?? -1) || b.savedAt.localeCompare(a.savedAt)
+        : sort === "name"
         ? a.c.name.localeCompare(b.c.name)
         : sort === "responses"
           ? b.counts["Has responded"] + b.counts["Chat scheduled"] - (a.counts["Has responded"] + a.counts["Chat scheduled"]) || a.c.name.localeCompare(b.c.name)
@@ -101,6 +107,26 @@ export default function Pipeline() {
     else n.add(id);
     return n;
   });
+
+  // Reordering works on the full list in "My order" with no search or filter, so nothing hidden gets shuffled.
+  const canReorder = sort === "mine" && !q.trim() && filter === "all";
+  const move = (fromId: string, toId: string) => {
+    if (fromId === toId) return;
+    // Dropping on a row takes that row's place; the rows in between shift by one.
+    const ids = shown.map((r) => r.c.id);
+    const to = ids.indexOf(toId);
+    ids.splice(ids.indexOf(fromId), 1);
+    ids.splice(to, 0, fromId);
+    reorderSaved(ids);
+  };
+  const nudge = (id: string, dir: -1 | 1) => {
+    const ids = shown.map((r) => r.c.id);
+    const i = ids.indexOf(id);
+    const j = i + dir;
+    if (j < 0 || j >= ids.length) return;
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+    reorderSaved(ids);
+  };
 
   const reached = rows.reduce((n, r) => n + r.people.length, 0);
   const responded = rows.reduce((n, r) => n + r.counts["Has responded"] + r.counts["Chat scheduled"], 0);
@@ -153,11 +179,13 @@ export default function Pipeline() {
             <label className="sortlbl">
               <span className="small muted">Sort</span>
               <select className="select" value={sort} onChange={(e) => setSort(e.target.value as typeof sort)}>
+                <option value="mine">My order (drag to reorder)</option>
                 <option value="recent">Recent activity</option>
                 <option value="responses">Most responses</option>
                 <option value="name">A to Z</option>
               </select>
             </label>
+            {sort === "mine" && !canReorder && <span className="small muted">Clear search and filters to reorder</span>}
             <button className="linkbtn small" onClick={() => setOpen(open.size ? new Set() : new Set(shown.map((r) => r.c.id)))}>
               {open.size ? "Collapse all" : "Expand all"}
             </button>
@@ -182,8 +210,48 @@ export default function Pipeline() {
               const cbsHere = peopleAt(r.c.id, db).length;
               return (
                 <Fragment key={r.c.id}>
-                  <div className={`pr${isOpen ? " open" : ""}`} role="row">
+                  <div
+                    className={`pr${isOpen ? " open" : ""}${dragId === r.c.id ? " dragging" : ""}${overId === r.c.id && dragId && dragId !== r.c.id ? " over" : ""}`}
+                    role="row"
+                    draggable={canReorder && dragId === r.c.id}
+                    onDragStart={(e) => {
+                      e.dataTransfer.effectAllowed = "move";
+                      e.dataTransfer.setData("text/plain", r.c.id);
+                    }}
+                    onDragOver={(e) => {
+                      if (!dragId) return;
+                      e.preventDefault();
+                      setOverId(r.c.id);
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      if (dragId) move(dragId, r.c.id);
+                      setDragId(null);
+                      setOverId(null);
+                    }}
+                    onDragEnd={() => {
+                      setDragId(null);
+                      setOverId(null);
+                    }}
+                  >
                     <span role="cell" className="pc-co">
+                      {canReorder && (
+                        <button
+                          className="pdrag"
+                          aria-label={`Reorder ${r.c.name}: drag, or press the up and down arrow keys`}
+                          title="Drag to reorder"
+                          onMouseDown={() => setDragId(r.c.id)}
+                          onMouseUp={() => !overId && setDragId(null)}
+                          onKeyDown={(e) => {
+                            if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+                              e.preventDefault();
+                              nudge(r.c.id, e.key === "ArrowUp" ? -1 : 1);
+                            }
+                          }}
+                        >
+                          ⋮⋮
+                        </button>
+                      )}
                       <button className="pexp" onClick={() => toggle(r.c.id)} aria-expanded={isOpen} aria-label={`${isOpen ? "Collapse" : "Expand"} ${r.c.name}`}>
                         ▸
                       </button>

@@ -2,7 +2,7 @@
 
 Your CBS way into NYC startups. (Formerly Project Bridge.) A map of New York's venture-backed startups and the CBS people who can open their doors, built for the Startup Seeker persona in the Team 12 BRD (Prompt to Product, fall 2026).
 
-This version runs on **real data**: NYC venture-backed companies (students see those that raised $100M+; the CMC sets the bar), the CBS-affiliated people LinkedIn lists at them, speakers from CBS events, and about 1,150 live business roles pulled from each company's own job board.
+This version runs on **real data**: NYC venture-backed companies (students see those that raised $50M+; the CMC sets the bar), the CBS-affiliated people LinkedIn lists at them, speakers from CBS events, and about 1,150 live business roles pulled from each company's own job board.
 
 ## Stack
 
@@ -13,7 +13,7 @@ This version runs on **real data**: NYC venture-backed companies (students see t
 | Database | Cloudflare D1 (SQLite) | `migrations/` |
 | Resumes | Cloudflare R2 (private): the set-up resume and interest-list copies | `RESUMES` binding |
 | Sign-in | Cloudflare Access, one-time code to a Columbia email | Zero Trust dashboard |
-| Roles refresh | Worker cron checks daily; runs on the interval the CMC sets (default weekly), plus a "Refresh now" button | `worker/roles.ts` |
+| Roles refresh | Worker cron checks daily; runs on the interval the CMC sets (default monthly), plus a "Refresh now" button | `worker/roles.ts` |
 | AI | Claude, only to read titles and event descriptions (optional key) | `worker/ai.ts` |
 | Shared rules | Function taxonomy, title rules, pay and visa extraction, CSV import checks | `shared/` |
 

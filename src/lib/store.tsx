@@ -233,6 +233,15 @@ function useBridgeState() {
   );
 
   /* ---------- Pipeline table ---------- */
+  /** Save the student's own order for their pipeline (company ids, top first). */
+  const reorderSaved = useCallback(
+    (companyIds: string[]) => {
+      const pos = new Map(companyIds.map((id, i) => [id, i]));
+      setSaved((xs) => xs.map((x) => (pos.has(x.companyId) ? { ...x, sortOrder: pos.get(x.companyId)! } : x)));
+      sync(api("/api/saved-order", { method: "PUT", json: { companyIds } }));
+    },
+    [sync]
+  );
   /** Override a person's stage (null = follow the log) or save a note. */
   const setContact = useCallback(
     (personId: string, companyId: string, patch: { stage?: ContactStage | null; note?: string }) => {
@@ -307,9 +316,9 @@ function useBridgeState() {
       status, error, authMode, user, isTeam, profile, db, reload: load, clearError: () => setError(null),
       requestCode, verifyCode, signOut, saveProfile,
       mySaved, savedFor, toggleSave, setStage, logInteraction, updateInteraction, deleteInteraction,
-      contacts, roleTracks, setContact, setRoleStatus, myInterest, joinInterest, setResumeOnFile, leaveInterest, addFlag, setFlagStatus, recordEvent, myFlags, myInteractions,
+      contacts, roleTracks, setContact, setRoleStatus, reorderSaved, myInterest, joinInterest, setResumeOnFile, leaveInterest, addFlag, setFlagStatus, recordEvent, myFlags, myInteractions,
     }),
-    [status, error, authMode, user, isTeam, profile, db, load, requestCode, verifyCode, signOut, saveProfile, mySaved, savedFor, toggleSave, setStage, logInteraction, updateInteraction, deleteInteraction, contacts, roleTracks, setContact, setRoleStatus, myInterest, joinInterest, setResumeOnFile, leaveInterest, addFlag, setFlagStatus, recordEvent, myFlags, myInteractions]
+    [status, error, authMode, user, isTeam, profile, db, load, requestCode, verifyCode, signOut, saveProfile, mySaved, savedFor, toggleSave, setStage, logInteraction, updateInteraction, deleteInteraction, contacts, roleTracks, setContact, setRoleStatus, reorderSaved, myInterest, joinInterest, setResumeOnFile, leaveInterest, addFlag, setFlagStatus, recordEvent, myFlags, myInteractions]
   );
   return value;
 }

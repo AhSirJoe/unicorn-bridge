@@ -12,7 +12,7 @@
     { "binding": "DB", "database_name": "bridge", "database_id": "120a29ce-c961-45b9-a62f-6c01338085e5", "migrations_dir": "migrations" }
   ],
   "r2_buckets": [{ "binding": "RESUMES", "bucket_name": "bridge-resumes" }],
-  // Daily check at 10:00 UTC (5am New York); the refresh runs on the interval the CMC sets (default weekly)
+  // Daily check at 10:00 UTC (5am New York); the refresh runs on the interval the CMC sets (default monthly)
   "triggers": { "crons": ["0 10 * * *"] },
   // ACCESS_TEAM_DOMAIN, ACCESS_AUD and TEAM_EMAILS are account-specific: set them as secrets
   // (npx wrangler secret put NAME), never here, since this repo is public.

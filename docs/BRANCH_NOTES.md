@@ -8,15 +8,15 @@ A working branch. It does **not** replace `main` or the live Vercel site; nothin
 
 | Area | What |
 | --- | --- |
-| Real data | The seed's NYC venture-backed companies: AlleyWatch's largest NYC funding rounds (Nov 2025 to Nov 2026) plus NYC unicorns, minus PE-owned, public and acquired companies. Students see those that raised at least $100M (109 of 134); the CMC can change that bar. Every funding figure has a source link. Team-size bands in LinkedIn's ranges, each with a source. |
-| Live roles | Refreshed from each company's own job board (Greenhouse, Ashby, Lever), NYC and remote US only, on a schedule the CMC sets (daily to monthly), plus a "Refresh now" button. Titles read into 8 business functions. Pay and visa only when the posting states them. |
+| Real data | The seed's NYC venture-backed companies: AlleyWatch's largest NYC funding rounds (Nov 2025 to Nov 2026) plus NYC unicorns, minus PE-owned, public and acquired companies. Students see those that raised at least $50M (all 134 today); the CMC can change that bar. Every funding figure has a source link. Team-size bands in LinkedIn's ranges, each with a source. |
+| Live roles | Refreshed from each company's own job board (Greenhouse, Ashby, Lever), NYC and remote US only, on a schedule the CMC sets (monthly by default; daily to monthly), plus a "Refresh now" button. Titles read into 8 business functions. Pay and visa only when the posting states them. |
 | Sign-in | Cloudflare Access with a one-time code to a Columbia email. No passwords stored. |
 | Set-up | Several target functions (each defined), job types, sectors, clubs, visa need. A resume upload fills past employers and is kept privately so it can be reused on interest lists; the student can remove it anytime. |
 | Network map (the landing page) | You at the center, CBS people on rings by tie strength, companies outside, bubble size = number of CBS people there. Two views: companies hiring in your functions, and your own pipeline. Shows the 16 companies with your strongest ties and says how many match in total. |
 | Company page | Facts as tags (sector, HQ, stage, team size, CBS people, LinkedIn), sourced funding, momentum facts (no score), roles filterable by function and job type, "what the CBS people here have in common", CBS history for companies that came to campus. |
 | Outreach | Opening a person shows the company's open roles. "Ask about this role" picks the exact posting for the draft. LinkedIn notes stay under 300 characters and name the real connection. Mark as sent sets a follow-up 5 business days out. |
-| My pipeline | A smart table: one row per saved company, the people you contacted nested under it with a stage (Reached out, Has responded, Chat scheduled), follow-up date and notes, all editable in place. "Roles & status" tracks the open roles you care about as Interested, Applied, Interviewing or Offer. |
-| Speakers | CBS event speakers and club guests count as ties once reviewed. |
+| My pipeline | A smart table: one row per saved company, the people you contacted nested under it with a stage (Reached out, Has responded, Chat scheduled), follow-up date and notes, all editable in place. "Roles & status" tracks the open roles you care about as Interested, Applied, Interviewing or Offer. Drag rows (or use the arrow keys) to set your own priority order. |
+| Speakers | CBS event speakers and club guests count as ties once reviewed, including upcoming talks ("Speaking at CBS AlleyCon 2027"). |
 | CMC view (top right) | Demand vs supply by company, "Companies to approach" with a drafted invitation, messages this week, no outreach in 90 days, applications per company (counts only), the "busy" threshold, the inclusion bar, the refresh schedule, **Add a company**, and download/upload of every data table (alumni, speakers, CBS events). |
 | Privacy | Anyone listed can remove themselves at `/remove`. The CMC sees counts, never student names. |
 
@@ -37,4 +37,5 @@ A working branch. It does **not** replace `main` or the live Vercel site; nothin
 - Finding newly funded companies automatically. Today the CMC adds them (one form or a CSV upload); automatic discovery needs a paid funding-data feed.
 - Connecting a student's own LinkedIn, or a LinkedIn alumni data feed for the CMC.
 - Alerts when a saved company has a CBS event coming up.
+- Outlook integration, so outreach is sent from Bridge and replies are logged automatically instead of by hand.
 - An Anthropic API key for AI title reading, resume parsing and the events import. Everything else works without it.

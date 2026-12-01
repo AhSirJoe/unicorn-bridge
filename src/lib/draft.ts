@@ -9,7 +9,7 @@
  */
 import type { Company, Person, Position, Profile, Role, User } from "../data/types";
 import { clubShort, employerKey, fnName } from "../data/helpers";
-import { monthsSinceRound, money, roundDateLabel, type Tie } from "./compute";
+import { isUpcoming, monthsSinceRound, money, roundDateLabel, type Tie } from "./compute";
 
 const FN_PHRASE: Record<string, string> = {
   product: "product",
@@ -68,14 +68,20 @@ export function draftMessage(d: DraftInput): string {
   // 1. Why I'm writing to you, from the strongest tie, stated exactly as strongly as we know it.
   const hooks: string[] = [];
   const club = tie.sharedClubs[0];
-  if (club) hooks.push(`I'm in the ${clubShort(club.club!)} and saw that you spoke with us${club.eventDate ? ` in ${roundDateLabel(club.eventDate.slice(0, 7))}` : ""}.`);
+  if (club)
+    hooks.push(
+      isUpcoming(club.eventDate)
+        ? `I'm in the ${clubShort(club.club!)} and saw you're speaking with us${club.eventDate ? ` in ${roundDateLabel(club.eventDate.slice(0, 7))}` : ""}.`
+        : `I'm in the ${clubShort(club.club!)} and saw that you spoke with us${club.eventDate ? ` in ${roundDateLabel(club.eventDate.slice(0, 7))}` : ""}.`
+    );
   const shared = tie.sharedEmployers[0];
   if (shared) hooks.push(position.kind === "cbs" && !club ? `We both worked at ${shared}, and we share CBS as well.` : `We both worked at ${shared}.`);
   else if (position.kind === "cbs" && !club) hooks.push(tie.sameFunction ? `I'm reaching out as a fellow CBS student interested in ${fn} work like yours.` : "I'm reaching out as a fellow member of the CBS community.");
   if (position.kind === "peer") hooks.push(`We're both at CBS, and I saw you've been working with ${company.name}.`);
   if (!hooks.length && tie.events.length) {
     const ev = tie.events[0];
-    hooks.push(`I saw that you spoke at ${ev.eventName.length < 60 ? ev.eventName : "a CBS event"}${ev.eventDate ? ` (${roundDateLabel(ev.eventDate.slice(0, 7))})` : ""}.`);
+    const where = `${ev.eventName.length < 60 ? ev.eventName : "a CBS event"}${ev.eventDate ? ` (${roundDateLabel(ev.eventDate.slice(0, 7))})` : ""}`;
+    hooks.push(isUpcoming(ev.eventDate) ? `I saw you're speaking at ${where}, and I'm looking forward to it.` : `I saw that you spoke at ${where}.`);
   }
 
   // 2. One specific, public company fact.
@@ -160,6 +166,8 @@ function relevance(d: DraftInput, withRole = true): string {
   if (emp && position.kind === "cbs") return `We share CBS and ${emp} roots, and your move to ${company.name}${asRole} is exactly the path I hope to take.`;
   if (emp && position.kind === "peer") return `We share CBS and ${emp} roots, and since you worked at ${company.name}, your take would help me a lot.`;
   if (emp) return `We both worked at ${emp}, and your move to ${company.name}${asRole} is exactly the path I hope to take.`;
+  const ev = tie.sharedClubs[0] ?? tie.events[0];
+  if (ev && isUpcoming(ev.eventDate)) return `I'm looking forward to your talk at ${club ? `the ${clubShort(club)}` : ev.eventName && ev.eventName.length < 40 ? ev.eventName : "CBS"}, and ${company.name} is high on my list.`;
   if (club) return `Your ${clubShort(club)} talk at CBS stuck with me, and ${company.name} is high on my list.`;
   if (tie.events[0]) return `Your talk at CBS stuck with me, and ${company.name} is high on my list.`;
   if (position.kind === "peer") return `We're both at CBS, and since you worked at ${company.name}, your honest take would help me a lot.`;
