@@ -147,7 +147,11 @@ export const monthYear = (iso: string | null) => {
 };
 
 /** An event later than this month (YYYY-MM or a full date): speakers are "speaking at", not "spoke at". */
-export const isUpcoming = (date: string | null | undefined) => !!date && date.slice(0, 7) > new Date().toISOString().slice(0, 7);
+export const isUpcoming = (date: string | null | undefined) => {
+  if (!date) return false;
+  // A full date (YYYY-MM-DD) is upcoming until the day itself; a month (YYYY-MM) until that month starts.
+  return date.length >= 10 ? date.slice(0, 10) > todayISO() : date.slice(0, 7) > todayISO().slice(0, 7);
+};
 
 export function tieFor(person: Person, position: Position, profile: Profile | null, affiliations: Affiliation[]): Tie {
   const events = affsOf(person.id, affiliations);

@@ -3,26 +3,7 @@ import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
 import { useBridge, useToast } from "../lib/store";
 import { fnName, fnShort } from "../data/helpers";
 import type { CompanyEngagement, Role } from "../data/types";
-import {
-  billions,
-  cbsTieCount,
-  companyPattern,
-  fmtDate,
-  functionsHired,
-  monthsSinceRound,
-  money,
-  newRoles30d,
-  peersAt,
-  peopleAt,
-  peopleCards,
-  roleStatus,
-  roundDateLabel,
-  stepUp,
-  TIE_RULE,
-  tieCountsByType,
-  valuationChange,
-  verifiedLabel,
-} from "../lib/compute";
+import { billions, cbsTieCount, companyPattern, fmtDate, functionsHired, monthsSinceRound, money, newRoles30d, peersAt, peopleAt, peopleCards, roleStatus, roundDateLabel, stepUp, TIE_RULE, tieCountsByType, valuationChange, verifiedLabel, isUpcoming } from "../lib/compute";
 import { Avatar, CompanyLogo, ExtLink, Source, VisaLabel } from "../components/ui";
 import { Icon } from "../components/icons";
 import PersonCard from "../components/PersonCard";
@@ -596,13 +577,21 @@ function CbsHistory({ items, name, openPerson }: { items: CompanyEngagement[]; n
               .filter((e) => (e.academicYear ?? "Other") === y)
               .map((e) => (
                 <div key={e.id} className={`hitem ${e.type === "HQ visit" ? "visit" : "session"}`}>
-                  <b>{e.type}</b>
+                  <b>
+                    {e.type}
+                    {isUpcoming(e.eventDate) && <span className="pill up">Upcoming</span>}
+                  </b>
+                  {(e.title || e.eventDate) && (
+                    <span className="small">
+                      {[e.title, e.eventDate && (e.eventDate.length >= 10 ? fmtDate(e.eventDate, { month: "short", day: "numeric", year: "numeric" }) : roundDateLabel(e.eventDate))].filter(Boolean).join(" · ")}
+                    </span>
+                  )}
                   <span className="small muted">
                     {[e.organizer && `with the ${e.organizer}`, e.location].filter(Boolean).join(" · ")}
                   </span>
                   {e.people.length > 0 && (
                     <span className="small">
-                      Came:{" "}
+                      {isUpcoming(e.eventDate) ? "Speaking" : "Came"}:{" "}
                       {e.people.map((pid, i) => {
                         const p = db.people.find((x) => x.id === pid);
                         return p ? (

@@ -727,3 +727,4 @@ svg.net { display: block; width: 100%; height: auto; --m-strong: #ff7a45; --m-wa
 .pdrag:hover, .pdrag:focus-visible { color: var(--accent); background: var(--accent-soft); }
 .pr.dragging { opacity: 0.45; }
 .pr.over { box-shadow: inset 0 2px 0 var(--accent); }
+.pill.up { margin-left: 8px; font-size: 11px; background: var(--accent-soft); color: var(--accent-ink); vertical-align: middle; }
