@@ -162,7 +162,7 @@ export function draftMessage(d: DraftInput): string {
       `Hi ${first},`,
       intro,
       para(`I'm interested in the ${roleProse(targetRole.titleAsPosted)} role on ${possessive(company.name)} careers page.`, bg),
-      `One quick question, if you have a second: ${mine ? `would a ${mine} background be a fit for this team` : "what does the team look for most in this hire"}? A one-line reply would help a lot.`,
+      `May I ask one question: ${mine ? `would a ${mine} background be a good fit for this team` : "what does the team look for most in this hire"}? Even a brief reply would be very helpful.`,
       `Thank you,\n${full}`
     );
   }
@@ -212,23 +212,25 @@ function relevance(d: DraftInput, withRole = true): string {
   const emp = tie.sharedEmployers[0];
   const club = tie.sharedClubs[0]?.club;
   const ev = tie.sharedClubs[0] ?? tie.events[0];
-  const talk = ev && isUpcoming(ev.eventDate) ? `I'm looking forward to your talk at ${club ? `the ${clubShort(club)}` : ev.eventName && ev.eventName.length < 40 ? ev.eventName : "CBS"}` : club ? `Your ${clubShort(club)} talk at CBS stuck with me` : ev ? "Your talk at CBS stuck with me" : "";
+  // Say only what the data shows: that they spoke (or will speak), never that the student attended.
+  const where = club ? `the ${clubShort(club)}` : ev && ev.eventName && ev.eventName.length < 40 ? ev.eventName : "CBS";
+  const talk = ev ? (isUpcoming(ev.eventDate) ? `I saw that you're speaking at ${where}` : `I saw that you spoke at ${where}`) : "";
 
   if (variant === 1) {
     if (emp && position.kind === "cbs") return `We share CBS and ${emp} roots, so you're the first person I wanted to ask.`;
     if (emp && position.kind === "peer") return `We share CBS and ${emp} roots, and you know ${company.name} from the inside.`;
     if (emp) return `We both worked at ${emp}, so you're the first person I wanted to ask.`;
-    if (talk) return `${talk}, so I hoped you'd be the right person to ask.`;
+    if (talk) return `${talk}, so I hoped you might be the right person to ask.`;
     if (position.kind === "peer") return `We're both at CBS, and you know ${company.name} from the inside.`;
     if (position.kind === "cbs") return `We share CBS roots, and you'd know the team better than anyone.`;
     return `You'd know the team better than anyone.`;
   }
   const want = `${company.name} is the company I most want to work at`;
   if (emp && position.kind === "cbs") return `We share CBS and ${emp} roots, and your move to ${company.name}${asRole} is exactly the path I hope to take.`;
-  if (emp && position.kind === "peer") return `We share CBS and ${emp} roots, and since you worked at ${company.name}, your take would help me a lot.`;
+  if (emp && position.kind === "peer") return `We share CBS and ${emp} roots, and since you worked at ${company.name}, your perspective would be very helpful.`;
   if (emp) return `We both worked at ${emp}, and your move to ${company.name}${asRole} is exactly the path I hope to take.`;
   if (talk) return `${talk}, and ${want}.`;
-  if (position.kind === "peer") return `We're both at CBS, and since you worked at ${company.name}, your honest take would help me a lot.`;
+  if (position.kind === "peer") return `We're both at CBS, and since you worked at ${company.name}, your perspective would be very helpful.`;
   if (position.kind === "cbs" && tie.sameFunction) return `We share CBS roots, and your work at ${company.name}${asRole} is the work I hope to do next.`;
   if (position.kind === "cbs") return `We share CBS roots, and ${want}.`;
   return `${want[0].toUpperCase()}${want.slice(1)}.`;
@@ -252,36 +254,37 @@ export function draftLinkedInNote(d: DraftInput): string {
   const roleFull = targetRole ? roleProse(targetRole.titleAsPosted) : undefined;
   const role = targetRole?.titleAsPosted.split(/ [-–—|(,] /)[0].trim();
   const why = relevance(d, d.variant !== 1);
-  const q = bg ? `would a ${bg} background fit the team` : "what does the team value most in this role";
+  const q = bg ? `would a ${bg} background be a good fit for the team` : "what does the team value most in this role";
   const options: string[] =
     d.variant === 1 && role
       ? [
-          `Hi ${first}! ${meLong}${sep} interested in the ${roleFull} role at ${company.name}. ${why} Quick question: ${q}? Even a one-line reply would mean a lot. Thanks!`,
-          `Hi ${first}! ${me} interested in the ${roleFull} role. ${why} Quick question: ${q}? A one-line reply would mean a lot. Thanks!`,
-          `Hi ${first}! ${me} interested in the ${roleFull} role. ${why} Quick q: ${q}? Thanks!`,
-          `Hi ${first}! ${meLong}${sep} interested in the ${role} role at ${company.name}. ${why} Quick question: ${q}? Even a one-line reply would mean a lot. Thanks!`,
-          `Hi ${first}! ${me} interested in the ${role} role. ${why} Quick question: ${q}? A one-line reply would mean a lot. Thanks!`,
-          `Hi ${first}! ${me} interested in the ${role} role. ${why} Quick q: ${q}? Thanks!`,
-          `Hi ${first}! ${me} interested in the ${role} role at ${company.name}. Quick q: ${q}? Thanks!`,
+          `Hi ${first}, ${meLong}${sep} interested in the ${roleFull} role at ${company.name}. ${why} May I ask: ${q}? Even a brief reply would be very helpful. Thank you.`,
+          `Hi ${first}, ${me} interested in the ${roleFull} role. ${why} May I ask: ${q}? A brief reply would be very helpful. Thank you.`,
+          `Hi ${first}, ${me} interested in the ${roleFull} role. ${why} May I ask: ${q}? Thank you.`,
+          `Hi ${first}, ${meLong}${sep} interested in the ${role} role at ${company.name}. ${why} May I ask: ${q}? Even a brief reply would be very helpful. Thank you.`,
+          `Hi ${first}, ${me} interested in the ${role} role. ${why} May I ask: ${q}? A brief reply would be very helpful. Thank you.`,
+          `Hi ${first}, ${me} interested in the ${role} role. ${why} May I ask: ${q}? Thank you.`,
+          `Hi ${first}, ${me} interested in the ${role} role at ${company.name}. May I ask: ${q}? Thank you.`,
         ]
       : d.variant === 2
         ? [
-            `Hi ${first}! ${meLong}${sep} exploring ${fn} work. ${why} If ${company.name} has a scoped ${fn} project this spring, I'd gladly take it on part-time. Open to a quick chat? Thanks!`,
-            `Hi ${first}! ${me} exploring ${fn} work. ${why} If ${company.name} has a scoped project this spring, I'd take it on part-time. Open to a quick chat?`,
-            `Hi ${first}! ${me}. If ${company.name} has a scoped ${fn} project this spring, I'd take it on part-time. Open to a quick chat?`,
+            `Hi ${first}, ${meLong}${sep} exploring ${fn} work. ${why} If ${company.name} has a scoped ${fn} project this spring, I would be glad to take it on part-time. Would you be open to a brief call? Thank you.`,
+            `Hi ${first}, ${me} exploring ${fn} work. ${why} If ${company.name} has a scoped project this spring, I would be glad to take it on part-time. Would you be open to a brief call?`,
+            `Hi ${first}, ${me}. ${why} If ${company.name} has a scoped project this spring, I would be glad to help part-time. Would you be open to a brief call?`,
+            `Hi ${first}, ${me}. If ${company.name} has a scoped ${fn} project this spring, I would be glad to help part-time. Would you be open to a brief call?`,
           ]
         : [
             ...(why.includes("most want to work at")
               ? []
               : [
-                  `Hi ${first}! ${meLong}${sep} exploring ${fn} roles in ${field}, and ${company.name} is the company I most want to work at. ${why} Would you be open to a 15-minute chat? Thanks!`,
-                  `Hi ${first}! ${me} exploring ${fn} roles, and ${company.name} is the company I most want to work at. ${why} Would you be open to a 15-minute chat? Thanks!`,
+                  `Hi ${first}, ${meLong}${sep} exploring ${fn} roles in ${field}, and ${company.name} is the company I most want to work at. ${why} Would you be open to a 15-minute conversation? Thank you.`,
+                  `Hi ${first}, ${me} exploring ${fn} roles, and ${company.name} is the company I most want to work at. ${why} Would you be open to a 15-minute conversation? Thank you.`,
                 ]),
-            `Hi ${first}! ${meLong}${sep} exploring ${fn} roles in ${field}. ${why} Would you be open to a 15-minute chat in the next few weeks? I'd be grateful for any advice. Thanks!`,
-            `Hi ${first}! ${meLong}${sep} exploring ${fn} roles in ${field}. ${why} Would you be open to a 15-minute chat in the next few weeks? Thanks!`,
-            `Hi ${first}! ${me} exploring ${fn} roles. ${why} Would you be open to a 15-minute chat in the next few weeks? Thanks!`,
-            `Hi ${first}! ${me} exploring ${fn}. ${why} Open to a quick chat? Thanks!`,
-            `Hi ${first}! ${me} exploring ${fn} at ${company.name}. Open to a quick chat?`,
+            `Hi ${first}, ${meLong}${sep} exploring ${fn} roles in ${field}. ${why} Would you be open to a 15-minute conversation in the coming weeks? I would value your advice. Thank you.`,
+            `Hi ${first}, ${meLong}${sep} exploring ${fn} roles in ${field}. ${why} Would you be open to a 15-minute conversation in the coming weeks? Thank you.`,
+            `Hi ${first}, ${me} exploring ${fn} roles. ${why} Would you be open to a 15-minute conversation in the coming weeks? Thank you.`,
+            `Hi ${first}, ${me} exploring ${fn}. ${why} Would you be open to a brief conversation? Thank you.`,
+            `Hi ${first}, ${me} exploring ${fn} at ${company.name}. Would you be open to a brief conversation?`,
           ];
   return options.find((o) => o.length <= LINKEDIN_LIMIT) ?? options[options.length - 1].slice(0, LINKEDIN_LIMIT);
 }
