@@ -78,8 +78,8 @@ export function NetSvg({
     const placed = nodes.map((n, j) => {
       const t = nodes.length === 1 ? 0 : j / (nodes.length - 1) - 0.5;
       const ang = a + t * spread;
-      // Within the Warm ring, someone with one thing in common sits a little closer than someone with none.
-      const nudge = n.kind === "person" && n.label === "Warm" ? (n.p.tie.sharedGround >= 1 ? -0.04 : 0.03) : 0;
+      // Within the Warm ring, CBS people sit a little closer than speakers.
+      const nudge = n.kind === "person" && n.label === "Warm" ? (n.p.tie.cbsLink === 2 ? -0.04 : 0.03) : 0;
       const r = R * (RING[n.label] + nudge) + (nodes.length > 2 ? (j % 2 ? 12 : -8) : 0);
       return { ...n, x: cx + r * Math.cos(ang), y: cy + r * Math.sin(ang) };
     });

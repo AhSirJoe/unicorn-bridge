@@ -89,7 +89,7 @@ export default function NetworkMap() {
       </p>
       {profile && !profile.pastEmployers.length && (
         <p className="small scope-note" role="note">
-          <b>Few Strong ties?</b> Strong takes two things in common. For CBS people, the second is usually a past employer you share, and you haven't added any yet. <Link to="/setup">Add past employers in your set-up</Link> (or upload your resume).
+          <b>Find more Strong ties:</b> <Link to="/setup">add your past employers in set-up</Link> (or upload your resume). An employer you share with someone counts as one more thing in common.
         </p>
       )}
 
@@ -201,9 +201,8 @@ export function PathList({ items, onOpen, showCompany }: { items: (PersonCardDat
       {[...items]
         .sort((a, b) => LABEL_ORDER[b.tie.label] - LABEL_ORDER[a.tie.label])
         .map((p) => {
-          // Strong means 2+ things in common, so show them both; otherwise the main reason.
-          const shared = p.tie.reasons.filter((r) => r.kind === "club" || r.kind === "employer" || r.kind === "function");
-          const reason = shared.length >= 2 ? { text: shared.slice(0, 2).map((r) => r.text).join(" · ") } : p.tie.reasons[0];
+          // Strong means 2+ things in common, so show two of them; otherwise the main reason.
+          const reason = p.tie.label === "Strong" && p.tie.reasons.length >= 2 ? { text: p.tie.reasons.slice(0, 2).map((r) => r.text).join(" · ") } : p.tie.reasons[0];
           return (
             <button key={p.person.id} className="card" style={{ textAlign: "left", padding: "10px 12px", display: "flex", flexDirection: "column", gap: 4 }} onClick={() => onOpen(p.person.id)}>
               <span style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center" }}>

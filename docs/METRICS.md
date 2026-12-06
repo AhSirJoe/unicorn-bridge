@@ -13,19 +13,20 @@ Only people with a CBS link, and only at a company in Bridge:
 A person with no CBS link is never shown, so there is no "cold" level.
 
 ### What counts as something in common?
-Three things, each counted once (0 to 3 in total):
-1. **Shared past employer:** an employer in your set-up matches one in their profile (checked by hand, or named in their public headline, such as "ex-Bain"). If you add no past employers, CBS people can have at most one thing in common with you, so none can be Strong. Spellings are matched through a list of aliases, so "EY-Parthenon" and "EY Parthenon" match.
-2. **Their talk at a club you're in:** they spoke, or will speak, at an event run by a club you picked in set-up.
-3. **Your target function:** their current title reads into one of the functions you picked in set-up (the same eight functions used for roles). Profile titles are read with a few extra rules for executive and short titles ("CFO" is Strategic Finance, "CRO" is Go-to-market, "Product @ Cyera" is Product).
-
-Being CBS is not counted as one of the three: every person on Bridge has a CBS link.
+Four things, each counted once (0 to 4 in total):
+1. **A CBS person:** listed under the company on LinkedIn's CBS school filter (alum, student or staff).
+2. **Spoke at CBS:** they spoke, or will speak, at a CBS or CBS club event, such as an info session or a club talk.
+3. **Shared past employer:** an employer in your set-up matches one in their profile (checked by hand, or named in their public headline, such as "ex-Bain"). Spellings are matched through a list of aliases, so "EY-Parthenon" and "EY Parthenon" match.
+4. **Your target function:** their current title reads into one of the functions you picked in set-up (the same eight functions used for roles). Profile titles are read with a few extra rules for executive and short titles ("CFO" is Strategic Finance, "CRO" is Go-to-market, "Product @ Cyera" is Product).
 
 ### How is the level set?
 - **Strong:** 2 or more things in common.
-- **Warm:** a CBS person with 0 or 1 thing in common, or a CBS speaker with 1.
-- **Light:** a CBS speaker with nothing in common yet.
+- **Warm:** 1 thing in common, for a CBS person, or for a speaker whose talk was at a club you're in.
+- **Light:** a speaker whose only link is a talk at another CBS event.
 
-Examples: a CBS alum who also worked at your past employer is Warm. If they also work in a function you're targeting, they are Strong. A speaker at a club you're in is Warm.
+Examples: a CBS alum who works in a function you're targeting is Strong (CBS + function). A CBS alum who came to campus for an info session is Strong (CBS + spoke at CBS). A CBS alum with nothing else in common is Warm. A non-CBS founder who spoke at a club you're in is Warm; if they also work in your function, they are Strong.
+
+Adding your past employers in set-up (or uploading your resume) finds more Strong ties, since a shared employer is one more thing in common.
 
 ### Why do two students see different ties for the same person?
 The level depends on each student's own set-up (employers, clubs, functions). Levels are computed in the student's browser and are never shown to anyone else, including the CMC.

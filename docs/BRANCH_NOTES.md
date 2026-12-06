@@ -26,7 +26,7 @@ A working branch. It does **not** replace `main` or the live Vercel site; nothin
 
 - Renamed to **Unicorn Bridge**, with a unicorn-on-the-bridge icon in CBS blue.
 - Sample data in the browser replaced by a Worker API with a D1 database.
-- Tie strength is a rule anyone can read. Everyone shown has a CBS link; a tie is Strong with 2 or more things in common (a shared past employer, a talk at a club you're in, your target function), Warm with one (or for any CBS person), Light for a speaker with nothing in common yet. Because it depends on each student's set-up, two students see different maps. Every metric is defined on the in-app page **How Bridge counts** (footer), which renders `docs/METRICS.md`.
+- Tie strength is a rule anyone can read. Everyone shown has a CBS link; a tie is Strong with 2 or more things in common (being a CBS person, a talk at a CBS or club event, a shared past employer, your target function), Warm with one (a CBS person, or a speaker at a club you're in), Light for a speaker whose only link is a talk elsewhere. Because it depends on each student's set-up, two students see different maps. Every metric is defined on the in-app page **How Bridge counts** (footer), which renders `docs/METRICS.md`.
 - Companies are never scored or ranked. Every sort is one stated fact.
 - People's titles show the role part of their public LinkedIn headline ("CRO @ Headway | ex-Bain" reads "CRO"); the stored data is unchanged.
 - A role counts as Unverified only after it misses a scheduled refresh (the CMC's interval plus 3 days, at least 14), so a monthly refresh doesn't hide roles mid-month.
