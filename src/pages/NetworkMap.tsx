@@ -87,6 +87,11 @@ export default function NetworkMap() {
           `Only the companies you've saved with ♥${allGroups.length > groups.length ? ` (the ${groups.length} with your strongest ties are on the map)` : ""}. Add or remove them on Companies or any company page.`
         )}
       </p>
+      {profile && !profile.pastEmployers.length && (
+        <p className="small scope-note" role="note">
+          <b>Few Strong ties?</b> Strong takes two things in common. For CBS people, the second is usually a past employer you share, and you haven't added any yet. <Link to="/setup">Add past employers in your set-up</Link> (or upload your resume).
+        </p>
+      )}
 
       <div className="netgrid">
         <div className="netbox">

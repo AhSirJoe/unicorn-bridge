@@ -9,7 +9,7 @@
  *  - connection_degree_to_arthur and verification_note are never imported.
  *  - Course auditors, Columbia undergrads and unverified non-CBS programs can't be shown.
  */
-import { SEED_FUNCTION_MAP, personFunctionByRules } from "./functions";
+import { SEED_FUNCTION_MAP, pastEmployersFromHeadline, personFunctionByRules } from "./functions";
 
 export type Row = Record<string, string>;
 
@@ -228,8 +228,10 @@ export function buildBundle(input: SeedInput): { bundle: SeedBundle; report: Imp
       current_title: title,
       start_month: str(p.start_month),
       location: str(p.location),
-      past_employers: JSON.stringify((p.past_employers ?? "").split("|").map((s) => s.trim()).filter(Boolean)),
-      function: str(p.function) ?? personFunctionByRules(title ?? p.headline ?? ""),
+      // Checked past employers, plus any the public headline names ("ex-Bain").
+      past_employers: JSON.stringify([...new Set([...(p.past_employers ?? "").split("|").map((s) => s.trim()).filter(Boolean), ...pastEmployersFromHeadline(p.headline)])]),
+      // A checked function wins; "other" is re-read from the title or headline, since profile titles ("CRO @ Headway") differ from postings.
+      function: (str(p.function) && p.function !== "other" ? str(p.function) : null) ?? personFunctionByRules(title ?? p.headline ?? ""),
       source: p.source || "LinkedIn company People tab, CBS school filter",
       source_url: p.source_url,
       last_verified: p.last_verified,

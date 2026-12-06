@@ -139,10 +139,43 @@ export function classifyTitleByRules(title: string): TitleClass | null {
   return null; // unknown: AI (if configured) decides; otherwise treated as not business
 }
 
-/** A person's function from their structured title or LinkedIn headline. */
+/** Executive and short-form titles that people use on profiles but postings rarely do ("CRO @ Headway", "Product @ Cyera"). */
+const PERSON_RULES: [FunctionId, RegExp][] = [
+  ["finance", /\b(cfo|chief financial officer)\b/i],
+  ["gtm", /\b(cro|chief revenue officer|chief commercial officer)\b/i],
+  ["partnerships", /\b(cbo|chief business officer|new markets)\b/i],
+  ["deployment", /\b(chief customer officer|deployments)\b/i],
+  ["strategy-ops", /\b(coo|chief operating officer|(?<!vice[- ])president|general manager|gm)\b/i],
+  ["product", /^\s*product\b(?! marketing)/i],
+];
+
+/** A person's function from their structured title or LinkedIn headline: the role part only ("CRO @ Headway | ex-Bain" reads "CRO"). */
 export function personFunctionByRules(text: string): FunctionId | "other" {
-  const r = classifyTitleByRules(text);
-  return r?.business && r.fn ? r.fn : "other";
+  const role = text.split(/\s+(?:@|at)\s+|\s*[|•·]\s*|,\s+/i)[0] ?? "";
+  for (const t of [role, text]) {
+    if (!t.trim() || NON_BUSINESS.test(t)) continue;
+    for (const [fn, re] of PERSON_RULES) if (re.test(t)) return fn;
+    const r = classifyTitleByRules(t);
+    if (r?.business && r.fn) return r.fn;
+  }
+  return "other";
+}
+
+const NOT_EMPLOYER = /^(co-?founder|founder|consultant|banker|operator|(angel )?investor|vc|pe|mba|cbs|columbia|startup|big ?tech|faang)$/i;
+const ROLE_WORDS = "ceo|cfo|coo|cro|cto|svp|evp|vp|head|director|partner|principal|manager|associate|consultant|analyst|pm";
+const ROLE_WORDS_LEAD = new RegExp(`^(?:(?:${ROLE_WORDS})\\b\\s*)+(?:of\\s+\\w+\\s+)?`, "i");
+const ROLE_WORDS_TRAIL = new RegExp(`(?:\\s+(?:${ROLE_WORDS}))+$`, "i");
+/** Past employers a public headline names ("ex-Bain", "(ex-Meta)", "Former Reddit, Google, Linkedin"). */
+export function pastEmployersFromHeadline(headline: string | null | undefined): string[] {
+  const out: string[] = [];
+  for (const m of (headline ?? "").matchAll(/\b(?:ex|former(?:ly)?)(?:[- ]+(?:at\s+)?)([^|()•]+)/gi)) {
+    for (const raw of m[1].split(/,|\/|&(?=\s)|\band\b/)) {
+      // "ex-SVP of Product @ Oscar" reads "Oscar"; "ex-CEO Expedia" reads "Expedia"; "Ex-BCG Partner" reads "BCG".
+      const name = raw.split(/\s+(?:@|at)\s+/i).pop()!.trim().replace(ROLE_WORDS_LEAD, "").replace(ROLE_WORDS_TRAIL, "").replace(/[.\s]+$/, "");
+      if (name && /^[A-Z0-9]/.test(name) && name.split(/\s+/).length <= 3 && !NOT_EMPLOYER.test(name)) out.push(name);
+    }
+  }
+  return [...new Set(out)];
 }
 
 /* ---------- Posting attributes ---------- */

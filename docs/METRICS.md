@@ -14,9 +14,9 @@ A person with no CBS link is never shown, so there is no "cold" level.
 
 ### What counts as something in common?
 Three things, each counted once (0 to 3 in total):
-1. **Shared past employer:** an employer in your set-up matches one in their profile. Spellings are matched through a list of aliases, so "EY-Parthenon" and "EY Parthenon" match.
+1. **Shared past employer:** an employer in your set-up matches one in their profile (checked by hand, or named in their public headline, such as "ex-Bain"). If you add no past employers, CBS people can have at most one thing in common with you, so none can be Strong. Spellings are matched through a list of aliases, so "EY-Parthenon" and "EY Parthenon" match.
 2. **Their talk at a club you're in:** they spoke, or will speak, at an event run by a club you picked in set-up.
-3. **Your target function:** their current title reads into one of the functions you picked in set-up (the same eight functions used for roles).
+3. **Your target function:** their current title reads into one of the functions you picked in set-up (the same eight functions used for roles). Profile titles are read with a few extra rules for executive and short titles ("CFO" is Strategic Finance, "CRO" is Go-to-market, "Product @ Cyera" is Product).
 
 Being CBS is not counted as one of the three: every person on Bridge has a CBS link.
 
