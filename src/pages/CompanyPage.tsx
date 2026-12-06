@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
 import { useBridge, useToast } from "../lib/store";
 import { fnName, fnShort } from "../data/helpers";
@@ -25,7 +25,19 @@ const FN_WORDS: Record<string, RegExp> = {
 /** Screen 2A: the company page. */
 export default function CompanyPage() {
   const { id } = useParams();
-  const { db, profile, savedFor, toggleSave, roleTracks, myInterest, myInteractions } = useBridge();
+  const { db, profile, savedFor, toggleSave, roleTracks, myInterest, myInteractions, recordEvent } = useBridge();
+  // Top-of-funnel interest for the CMC: one "viewed" per company per browser session, counted as distinct students.
+  useEffect(() => {
+    if (!id || !db.companies.some((x) => x.id === id)) return;
+    const key = `viewed:${id}`;
+    try {
+      if (sessionStorage.getItem(key)) return;
+      sessionStorage.setItem(key, "1");
+    } catch {
+      /* private mode: count it anyway */
+    }
+    recordEvent("company_viewed", null, id);
+  }, [id, db.companies, recordEvent]);
   const toast = useToast();
   const [, setParams] = useSearchParams();
   const [flag, setFlag] = useState<null | { type: "Company" | "Role"; id: string }>(null);
@@ -112,7 +124,7 @@ export default function CompanyPage() {
               {cbsCountLabel(c.id, db)}
             </span>
             {c.linkedinUrl && (
-              <ExtLink href={c.linkedinUrl} className="ctag li">
+              <ExtLink href={c.linkedinUrl} className="ctag li" onClick={() => recordEvent("linkedin_opened", null, c.id)}>
                 {Icon.linkedin()} LinkedIn
               </ExtLink>
             )}
@@ -161,10 +173,18 @@ export default function CompanyPage() {
                 <div className="s">{[c.stage, roundDateLabel(c.lastRoundDate)].filter(Boolean).join(", ") || "Round not reported"}</div>
               </div>
               <div>
-                <div className="k">Valuation (reported)</div>
-                <div className="v">{c.valuationB ? billions(c.valuationB) : "Undisclosed"}</div>
+                <div className="k">{c.valuationEstimate ? "Valuation (estimate)" : "Valuation (reported)"}</div>
+                <div className="v">{c.valuationB ? `${c.valuationEstimate ? "~" : ""}${billions(c.valuationB)}` : "Undisclosed"}</div>
                 <div className="s">
-                  {val ? `Up from ${billions(val.from)}${val.since ? ` in ${roundDateLabel(val.since)}` : ""}` : c.valuationB ? (c.valuationDate ? `As of ${roundDateLabel(c.valuationDate)}` : "As reported") : "Not disclosed by the company"}
+                  {c.valuationEstimate
+                    ? "Press estimate; the company hasn't disclosed it"
+                    : val
+                      ? `Up from ${billions(val.from)}${val.since ? ` in ${roundDateLabel(val.since)}` : ""}`
+                      : c.valuationB
+                        ? c.valuationDate
+                          ? `As of ${roundDateLabel(c.valuationDate)}`
+                          : "As reported"
+                        : "Not disclosed by the company"}
                   {c.valuationSourceUrl && (
                     <>
                       {" · "}

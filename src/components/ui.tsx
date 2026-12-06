@@ -51,9 +51,9 @@ export function Avatar({ name, tone }: { name: string; tone?: string }) {
   return <span className={`avatar${tone ? " " + tone : ""}`} aria-hidden="true">{initials(name)}</span>;
 }
 
-export function ExtLink({ href, children, className, title }: { href: string; children: ReactNode; className?: string; title?: string }) {
+export function ExtLink({ href, children, className, title, onClick }: { href: string; children: ReactNode; className?: string; title?: string; onClick?: () => void }) {
   return (
-    <a href={href} target="_blank" rel="noreferrer" className={className} title={title}>
+    <a href={href} target="_blank" rel="noreferrer" className={className} title={title} onClick={onClick}>
       {children}
     </a>
   );

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, useBridge, useToast } from "../lib/store";
 import DataUpload from "../components/DataUpload";
+import AddCompany from "../components/AddCompanyDialog";
 import { CompanyLogo, Dialog } from "../components/ui";
 import { Icon } from "../components/icons";
 import { cbsLabel, displayTitle, fmtDate, isUpcoming, peopleAt, relDays } from "../lib/compute";
@@ -20,6 +21,7 @@ interface CmcRow {
   cbs: number;
   speakers: number;
   applied: number;
+  viewed30: number;
 }
 interface CmcData {
   threshold: number;
@@ -41,7 +43,7 @@ export default function CmcTotals() {
   const { isTeam } = useBridge();
   const toast = useToast();
   const [d, setD] = useState<CmcData | null>(null);
-  const [sort, setSort] = useState<"activity" | "ties" | "roles" | "name">("activity");
+  const [sort, setSort] = useState<"activity" | "viewed" | "ties" | "roles" | "name">("activity");
   const [threshold, setThreshold] = useState<number | null>(null);
   const [editing, setEditing] = useState<CmcRow | null>(null);
   const [drafting, setDrafting] = useState<CmcRow | null>(null);
@@ -59,7 +61,7 @@ export default function CmcTotals() {
   if (!d) return <div className="loading">Loading…</div>;
 
   const rows = [...d.rows].sort((a, b) =>
-    sort === "ties" ? b.ties - a.ties : sort === "roles" ? (b.roles ?? 0) - (a.roles ?? 0) : sort === "name" ? a.name.localeCompare(b.name) : b.messages7 + b.saves + b.interest - (a.messages7 + a.saves + a.interest) || b.ties - a.ties
+    sort === "viewed" ? b.viewed30 - a.viewed30 || b.saves - a.saves : sort === "ties" ? b.ties - a.ties : sort === "roles" ? (b.roles ?? 0) - (a.roles ?? 0) : sort === "name" ? a.name.localeCompare(b.name) : b.messages7 + b.saves + b.interest - (a.messages7 + a.saves + a.interest) || b.ties - a.ties
   );
   const messages = d.rows.reduce((n, r) => n + r.messages7, 0);
   const interest = d.rows.reduce((n, r) => n + r.interest, 0);
@@ -160,6 +162,9 @@ export default function CmcTotals() {
                     <dd>CBS people{r.speakers ? " (+ speakers)" : ""}</dd>
                   </div>
                 </dl>
+                <div className="small muted" style={{ marginTop: -4 }}>
+                  {r.viewed30} {r.viewed30 === 1 ? "student" : "students"} viewed it in the last 30 days
+                </div>
                 <div className="ask-foot">
                   <span className="small">{(r.roles ?? 0) === 0 ? "No NYC roles posted: ask them to post one" : r.interest > (r.roles ?? 0) ? "More students than roles: invite them to campus" : "Strong interest: invite them to an info session"}</span>
                   <button className="btn accent sm" onClick={() => setDrafting(r)}>
@@ -265,6 +270,7 @@ export default function CmcTotals() {
             <span className="small muted">Sort</span>
             <select className="select" value={sort} onChange={(e) => setSort(e.target.value as typeof sort)}>
               <option value="activity">Most student activity</option>
+              <option value="viewed">Most viewed (30 days)</option>
               <option value="ties">Most CBS people</option>
               <option value="roles">Most NYC business roles</option>
               <option value="name">A to Z</option>
@@ -278,6 +284,7 @@ export default function CmcTotals() {
                 <th>Company</th>
                 <th className="num">CBS people</th>
                 <th className="num">NYC roles</th>
+                <th className="num" title="Distinct students who opened the company page or a LinkedIn profile from it in the last 30 days">Viewed (30 days)</th>
                 <th className="num">Saved by</th>
                 <th className="num">Interest list</th>
                 <th>Demand vs supply</th>
@@ -310,6 +317,7 @@ export default function CmcTotals() {
                     {r.speakers ? <span className="small muted"> +{r.speakers} spk</span> : null}
                   </td>
                   <td className="num">{r.roles ?? "–"}</td>
+                  <td className="num">{r.viewed30}</td>
                   <td className="num">{r.saves}</td>
                   <td className="num">{r.interest}</td>
                   <td>
@@ -450,84 +458,6 @@ function DataSettings({ d, isTeam, onSaved, onAdd }: { d: CmcData; isTeam: boole
   );
 }
 
-/** Add one company by hand. Funding figures need a source; a Greenhouse, Ashby or Lever careers link turns on live roles. */
-function AddCompany({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
-  const toast = useToast();
-  const { reload } = useBridge();
-  const [f, setF] = useState({ name: "", oneLiner: "", sector: "", stage: "", totalRaised: "", lastRoundSize: "", lastRoundDate: "", sourceUrl: "", careersUrl: "", linkedinUrl: "" });
-  const [busy, setBusy] = useState(false);
-  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    try {
-      const r = await api<{ id: string; jobBoard: string | null }>("/api/team/companies", { method: "POST", json: f });
-      toast(r.jobBoard ? `${f.name} added. Pulling its roles from ${r.jobBoard} now.` : `${f.name} added. No supported job board found, so roles won't refresh for it.`);
-      onSaved();
-      setTimeout(reload, 4000);
-      onClose();
-    } catch (x) {
-      toast((x as Error).message);
-      setBusy(false);
-    }
-  };
-  return (
-    <Dialog title="Add a company" onClose={onClose}>
-      <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-        <label className="field">
-          <span>Company name</span>
-          <input className="input" value={f.name} onChange={set("name")} required />
-        </label>
-        <label className="field">
-          <span>One-line description</span>
-          <input className="input" value={f.oneLiner} onChange={set("oneLiner")} placeholder="AI platform for…" />
-        </label>
-        <div className="grid2" style={{ gap: 10 }}>
-          <label className="field">
-            <span>Sector</span>
-            <input className="input" value={f.sector} onChange={set("sector")} placeholder="Fintech / AI" />
-          </label>
-          <label className="field">
-            <span>Latest round</span>
-            <input className="input" value={f.stage} onChange={set("stage")} placeholder="Series C" />
-          </label>
-          <label className="field">
-            <span>Total raised ($M)</span>
-            <input className="input" type="number" min={0} value={f.totalRaised} onChange={set("totalRaised")} />
-          </label>
-          <label className="field">
-            <span>Latest round size ($M) and month</span>
-            <span className="row" style={{ gap: 6 }}>
-              <input className="input" type="number" min={0} value={f.lastRoundSize} onChange={set("lastRoundSize")} style={{ width: 90 }} />
-              <input className="input" value={f.lastRoundDate} onChange={set("lastRoundDate")} placeholder="2026-11" style={{ width: 100 }} />
-            </span>
-          </label>
-        </div>
-        <label className="field">
-          <span>Source for the funding figures</span>
-          <input className="input" type="url" value={f.sourceUrl} onChange={set("sourceUrl")} placeholder="https://… (press release or article)" />
-        </label>
-        <label className="field">
-          <span>Careers page</span>
-          <input className="input" type="url" value={f.careersUrl} onChange={set("careersUrl")} placeholder="https://jobs.ashbyhq.com/…" />
-        </label>
-        <label className="field">
-          <span>LinkedIn company page (optional)</span>
-          <input className="input" type="url" value={f.linkedinUrl} onChange={set("linkedinUrl")} />
-        </label>
-        <p className="small muted">A Greenhouse, Ashby or Lever careers link turns on live roles. To add CBS people at this company, use Alumni and people in Update Bridge data.</p>
-        <div className="acts">
-          <button type="button" className="btn ghost" onClick={onClose}>
-            Cancel
-          </button>
-          <button type="submit" className="btn accent" disabled={busy || !f.name.trim()}>
-            Add company
-          </button>
-        </div>
-      </form>
-    </Dialog>
-  );
-}
 
 /** An invitation the CMC sends from its own email. Aggregates only: never a student's name. Bridge sends nothing. */
 function OutreachDraft({ row, onClose }: { row: CmcRow; onClose: () => void }) {

@@ -59,6 +59,7 @@ export interface Company {
   totalRaised: number | null;
   investors: string | null;
   valuationB: number | null; // reported, USD billions
+  valuationEstimate?: boolean; // a press estimate, not a company disclosure
   priorValuationB: number | null;
   priorValuationDate: string | null;
   valuationDate: string | null;

@@ -287,7 +287,7 @@ export default function Directory() {
                       ) : null}
                       {c.valuationB ? (
                         <span>
-                          <b>{billions(c.valuationB)}</b> valuation
+                          <b>{c.valuationEstimate ? "~" : ""}{billions(c.valuationB)}</b> {c.valuationEstimate ? "valuation (est.)" : "valuation"}
                         </span>
                       ) : null}
                       {step !== null && step >= 1.5 && <span>{step.toFixed(1)}× step-up</span>}

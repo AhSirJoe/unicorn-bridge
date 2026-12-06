@@ -66,6 +66,7 @@ export interface CompanyRec {
   valuation_date: string | null; valuation_source_url: string | null; prior_round_label: string | null; prior_round_date: string | null; prior_round_source_url: string | null;
   headcount_band: string | null; headcount_source_url: string | null; headcount_as_of: string | null;
   total_raised_source_url: string | null;
+  valuation_estimate: number;
   source_url: string; data_source: string; last_verified: string; linkedin_url: string | null;
   cbs_lookup: string; cbs_people_found: number | null; ats: string | null; ats_token: string | null;
   ats_api_url: string | null; ats_confidence: string | null; careers_page_url: string | null;
@@ -195,6 +196,8 @@ export function buildBundle(input: SeedInput): { bundle: SeedBundle; report: Imp
     headcount_source_url: str(c.headcount_source_url),
     headcount_as_of: str(c.headcount_as_of),
     total_raised_source_url: str(c.total_raised_source_url),
+    // 1 when the valuation is a press estimate (e.g. Calcalist), not a company disclosure.
+    valuation_estimate: c.valuation_estimate === "1" ? 1 : 0,
     source_url: c.source_url,
     data_source: c.data_source ?? "",
     last_verified: c.last_verified,

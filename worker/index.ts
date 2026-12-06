@@ -25,6 +25,8 @@ const json = (data: unknown, status = 200, headers: Record<string, string> = {})
 const err = (status: number, message: string) => json({ error: message }, status);
 const nowIso = () => new Date().toISOString();
 const today = () => nowIso().slice(0, 10);
+/** Verified on the event date once it has passed; a talk still ahead was verified today, never in the future. */
+const verifiedOn = (eventDate?: string | null) => (eventDate && eventDate.slice(0, 10) <= today() ? eventDate.slice(0, 10) : today());
 const uid = (p: string) => `${p}-${crypto.randomUUID().slice(0, 12)}`;
 const parse = <T>(s: string | null | undefined, d: T): T => {
   try {
@@ -121,7 +123,7 @@ on("GET", "/api/data", async ({ env, who }) => {
   const minRaised = await minRaisedMusd(env);
   const [companies, roles, people, positions, affiliations, busy, replies, peers, profile, saved, mine, interest, flags, lastRun, engagements, contacts, roleTracks] = await env.DB.batch<Record<string, unknown>>([
     // The CMC's inclusion bar (total raised). A company with no reported total stays in: someone added it on purpose.
-    env.DB.prepare("SELECT * FROM company WHERE total_raised_musd IS NULL OR total_raised_musd >= ? ORDER BY name").bind(minRaised),
+    env.DB.prepare("SELECT * FROM company WHERE hidden = 0 AND (total_raised_musd IS NULL OR total_raised_musd >= ?) ORDER BY name").bind(minRaised),
     env.DB.prepare("SELECT id, company_id, title_as_posted, function, job_type, seniority, location, pay_stated, pay_evidence, visa_stated, visa_evidence, posting_url, posted_date, source, first_seen, last_verified FROM role WHERE business = 1 AND closed_at IS NULL"),
     env.DB.prepare(
       `SELECT DISTINCT p.id, p.name, p.linkedin_url, p.headline, p.cbs_program, p.cbs_class_year, p.profile_checked, p.current_title, p.start_month, p.location, p.past_employers, p.function, p.source, p.source_url, p.last_verified
@@ -212,7 +214,7 @@ function companyOut(c: Record<string, unknown>) {
   return {
     id: c.id, name: c.name, oneLiner: c.one_liner, hq: c.hq, sector: c.sector, stage: c.stage,
     lastRoundSize: num(c.last_round_size_musd), lastRoundDate: c.last_round_date, priorRoundSize: num(c.prior_round_size_musd),
-    totalRaised: num(c.total_raised_musd), investors: c.investors, valuationB: num(c.valuation_busd), priorValuationB: num(c.prior_valuation_busd),
+    totalRaised: num(c.total_raised_musd), investors: c.investors, valuationB: num(c.valuation_busd), valuationEstimate: !!Number(c.valuation_estimate), priorValuationB: num(c.prior_valuation_busd),
     priorValuationDate: c.prior_valuation_date, valuationDate: c.valuation_date, valuationSourceUrl: c.valuation_source_url,
     priorRoundLabel: c.prior_round_label, priorRoundDate: c.prior_round_date, priorRoundSourceUrl: c.prior_round_source_url, headcountBand: c.headcount_band, headcountSourceUrl: c.headcount_source_url, headcountAsOf: c.headcount_as_of, totalRaisedSourceUrl: c.total_raised_source_url, sourceUrl: c.source_url, dataSource: c.data_source, lastVerified: c.last_verified,
     linkedinUrl: c.linkedin_url, cbsLookup: c.cbs_lookup, cbsPeopleFound: num(c.cbs_people_found), ats: c.ats, careersUrl: c.careers_page_url,
@@ -433,8 +435,10 @@ on("POST", "/api/flags", async ({ req, env, who }) => {
 
 on("POST", "/api/events", async ({ req, env, who }) => {
   const me = await userFor(env, who!.email);
-  const b = (await req.json()) as { type: string; personId?: string };
-  await env.DB.prepare("INSERT INTO usage_event (id, user_id, type, person_id, at) VALUES (?, ?, ?, ?, ?)").bind(uid("ev"), me.id, b.type, b.personId ?? null, nowIso()).run();
+  const b = (await req.json()) as { type: string; personId?: string; companyId?: string };
+  const TYPES = ["draft_opened", "draft_copied", "company_viewed", "linkedin_opened"];
+  if (!TYPES.includes(b.type)) return err(400, "Unknown event");
+  await env.DB.prepare("INSERT INTO usage_event (id, user_id, type, person_id, company_id, at) VALUES (?, ?, ?, ?, ?, ?)").bind(uid("ev"), me.id, b.type, b.personId ?? null, b.companyId ?? null, nowIso()).run();
   return json({ ok: true });
 });
 
@@ -459,7 +463,7 @@ on("GET", "/api/cmc", async ({ env }) => {
   const month = new Date(Date.now() - 30 * 864e5).toISOString();
   const ninety = new Date(Date.now() - 90 * 864e5).toISOString();
   const minRaised = await minRaisedMusd(env);
-  const totalCompanies = (await env.DB.prepare("SELECT COUNT(*) AS n FROM company").first<{ n: number }>())?.n ?? 0;
+  const totalCompanies = (await env.DB.prepare("SELECT COUNT(*) AS n FROM company WHERE hidden = 0").first<{ n: number }>())?.n ?? 0;
   const refreshEveryDays = Number((await env.DB.prepare("SELECT value FROM setting WHERE key = 'refresh_every_days'").first<{ value: string }>())?.value ?? 30);
   const lastRefresh = (await env.DB.prepare("SELECT finished_at FROM refresh_run WHERE kind = 'roles' AND finished_at IS NOT NULL ORDER BY finished_at DESC LIMIT 1").first<{ finished_at: string }>())?.finished_at ?? null;
   const demo = (await env.DB.prepare("SELECT COUNT(*) AS n FROM app_user WHERE id LIKE 'demo-%'").first<{ n: number }>())?.n ?? 0;
@@ -472,12 +476,13 @@ on("GET", "/api/cmc", async ({ env }) => {
         (SELECT COUNT(*) FROM interaction x WHERE x.company_id = c.id AND x.type = 'Reply' AND x.date >= ?) AS replies30,
         (SELECT MAX(date) FROM interaction x WHERE x.company_id = c.id) AS last_outreach,
         (SELECT COUNT(DISTINCT t.user_id) FROM role_track t WHERE t.company_id = c.id AND t.status != 'Interested') AS applied,
+        (SELECT COUNT(DISTINCT e.user_id) FROM usage_event e WHERE e.company_id = c.id AND e.type IN ('company_viewed','linkedin_opened') AND e.at >= ?) AS viewed30,
         (SELECT COUNT(*) FROM position p JOIN person pe ON pe.id = p.person_id WHERE p.company_id = c.id AND p.card_kind IN ('cbs','speaker') AND pe.opted_out = 0) AS ties,
         (SELECT COUNT(*) FROM position p JOIN person pe ON pe.id = p.person_id WHERE p.company_id = c.id AND p.card_kind = 'cbs' AND pe.opted_out = 0) AS cbs,
         (SELECT COUNT(*) FROM position p JOIN person pe ON pe.id = p.person_id WHERE p.company_id = c.id AND p.card_kind = 'speaker' AND pe.opted_out = 0) AS speakers
-       FROM company c WHERE c.total_raised_musd IS NULL OR c.total_raised_musd >= ?`
-    ).bind(week, month, minRaised),
-    env.DB.prepare("SELECT COUNT(DISTINCT p.company_id) AS n FROM position p JOIN person pe ON pe.id = p.person_id WHERE p.card_kind IN ('cbs','speaker') AND pe.opted_out = 0"),
+       FROM company c WHERE c.hidden = 0 AND (c.total_raised_musd IS NULL OR c.total_raised_musd >= ?)`
+    ).bind(week, month, month, minRaised),
+    env.DB.prepare("SELECT COUNT(DISTINCT p.company_id) AS n FROM position p JOIN person pe ON pe.id = p.person_id JOIN company co ON co.id = p.company_id WHERE p.card_kind IN ('cbs','speaker') AND pe.opted_out = 0 AND co.hidden = 0 AND (co.total_raised_musd IS NULL OR co.total_raised_musd >= ?)").bind(minRaised),
     env.DB.prepare("SELECT COUNT(*) AS n FROM (SELECT person_id FROM interaction WHERE type = 'Message sent' AND date >= ? GROUP BY person_id HAVING COUNT(*) >= ?)").bind(week, threshold),
     env.DB.prepare("SELECT COUNT(*) AS n FROM profile"),
   ]);
@@ -500,7 +505,7 @@ on("GET", "/api/cmc", async ({ env }) => {
 
 /* ---------- Product team ---------- */
 on("GET", "/api/team/overview", async ({ env }) => {
-  const [flags, removals, runs, speakers, imports, funnel, freshness] = await env.DB.batch<Record<string, unknown>>([
+  const [flags, removals, runs, speakers, imports, funnel, freshness, hiddenCos, speakerTies] = await env.DB.batch<Record<string, unknown>>([
     env.DB.prepare("SELECT * FROM flag ORDER BY created DESC LIMIT 200"),
     env.DB.prepare("SELECT r.*, p.name AS person_name FROM removal_request r LEFT JOIN person p ON p.id = r.person_id ORDER BY created DESC"),
     env.DB.prepare("SELECT * FROM refresh_run ORDER BY started_at DESC LIMIT 10"),
@@ -525,6 +530,16 @@ on("GET", "/api/team/overview", async ({ env }) => {
         (SELECT MIN(last_verified) FROM company) AS oldest_company, (SELECT COUNT(*) FROM person WHERE opted_out = 1) AS opted_out,
         (SELECT COUNT(*) FROM title_class WHERE source = 'ai') AS ai_titles, (SELECT COUNT(*) FROM title_class) AS titles`
     ),
+    env.DB.prepare("SELECT id, name, stage, one_liner FROM company WHERE hidden = 1 ORDER BY name"),
+    // Every speaker tie, live or taken down, whether it came from the review queue or the curated list.
+    env.DB.prepare(
+      `SELECT p.id AS person_id, p.name, p.current_title, x.id AS position_id, x.company_id, c.name AS company_name, x.card_kind,
+        (SELECT a.event_name FROM affiliation a WHERE a.person_id = p.id ORDER BY a.event_date DESC LIMIT 1) AS event_name,
+        (SELECT a.event_date FROM affiliation a WHERE a.person_id = p.id ORDER BY a.event_date DESC LIMIT 1) AS event_date,
+        (SELECT a.club FROM affiliation a WHERE a.person_id = p.id ORDER BY a.event_date DESC LIMIT 1) AS club
+       FROM position x JOIN person p ON p.id = x.person_id LEFT JOIN company c ON c.id = x.company_id
+       WHERE x.relationship = 'Speaker at a CBS event' OR x.card_kind = 'speaker' ORDER BY event_date DESC`
+    ),
   ]);
   return json({
     flags: flags.results.map(flagOut),
@@ -534,6 +549,8 @@ on("GET", "/api/team/overview", async ({ env }) => {
     imports: imports.results.map((r: Record<string, unknown>) => ({ ...r, summary: parse(r.summary as string, null) })),
     funnel: funnel.results[0],
     freshness: freshness.results[0],
+    hiddenCompanies: hiddenCos.results,
+    speakerTies: speakerTies.results,
   });
 }, "team");
 
@@ -562,25 +579,80 @@ on("POST", "/api/team/refresh-roles", async ({ req, env }) => {
 on("POST", "/api/team/import-events", async ({ env }) => json(await importSpeakerCandidates(env)), "team");
 
 on("PUT", "/api/team/speakers/:id", async ({ req, env, params }) => {
-  const { decision } = (await req.json()) as { decision: string };
-  await env.DB.prepare("UPDATE speaker_candidate SET decision = ? WHERE id = ?").bind(decision, params.id).run();
+  const b = (await req.json()) as { decision?: string; speakerName?: string; speakerTitle?: string; companyId?: string | null; eventTitle?: string; eventDate?: string };
+  const before = await env.DB.prepare("SELECT * FROM speaker_candidate WHERE id = ?").bind(params.id).first<Record<string, string>>();
+  if (!before) return err(404, "No such speaker");
+  if (b.decision && !["review", "add_company", "approved", "reject"].includes(b.decision)) return err(400, "Unknown decision");
+  if (b.decision === "approved" && before.decision !== "approved" && !b.companyId && !before.company_id) return err(400, "Link this speaker to a company in Bridge first");
+  if (b.eventDate?.trim() && !/^\d{4}-\d{2}(-\d{2})?$/.test(b.eventDate.trim())) return err(400, "Use a date like 2026-12-08");
+  // Edits first: name, title, event, and the directory company this speaker belongs to.
+  if (b.companyId) {
+    const co = await env.DB.prepare("SELECT name FROM company WHERE id = ?").bind(b.companyId).first<{ name: string }>();
+    if (!co) return err(400, "No such company");
+    await env.DB.prepare("UPDATE speaker_candidate SET company_id = ?, company_name = ? WHERE id = ?").bind(b.companyId, co.name, params.id).run();
+  }
+  const edits: [keyof typeof b, string][] = [["speakerName", "speaker_name"], ["speakerTitle", "speaker_title"], ["eventTitle", "event_title"], ["eventDate", "event_date"]];
+  const set = edits.filter(([k]) => typeof b[k] === "string" && (b[k] as string).trim());
+  if (set.length)
+    await env.DB.prepare(`UPDATE speaker_candidate SET ${set.map(([, c]) => `${c} = ?`).join(", ")} WHERE id = ?`).bind(...set.map(([k]) => (b[k] as string).trim()), params.id).run();
+  const decision = b.decision ?? before.decision;
+  if (b.decision) await env.DB.prepare("UPDATE speaker_candidate SET decision = ? WHERE id = ?").bind(decision, params.id).run();
   const s = await env.DB.prepare("SELECT * FROM speaker_candidate WHERE id = ?").bind(params.id).first<Record<string, string>>();
+  const pidOf = (id: string) => `S-${id.slice(0, 12)}`;
+  // Taking an approved speaker down hides the tie everywhere; nothing is deleted, so it can be approved again.
+  if (s && before.decision === "approved" && decision !== "approved") {
+    await env.DB.prepare("UPDATE position SET card_kind = 'hidden' WHERE id = ?").bind(`X-${pidOf(s.id)}`).run();
+  }
+  // Edits to an approved speaker flow through to the live card.
+  if (s && decision === "approved" && before.decision === "approved") {
+    const pid = pidOf(s.id);
+    await env.DB.batch<Record<string, unknown>>([
+      env.DB.prepare("UPDATE person SET name = ?, current_title = ?, headline = ? WHERE id = ?").bind(s.speaker_name, s.speaker_title, `${s.speaker_title} at ${s.company_name}`, pid),
+      env.DB.prepare("UPDATE position SET title = ?, company_id = ?, card_kind = 'speaker' WHERE id = ?").bind(s.speaker_title, s.company_id, `X-${pid}`),
+      env.DB.prepare("UPDATE affiliation SET event_name = ?, event_date = ?, club = ? WHERE id = ?").bind(s.event_title, s.event_date, s.club, `A-${pid}`),
+    ]);
+  }
   // Approving a speaker at a directory company creates the person, position and affiliation.
-  if (s && decision === "approved" && s.company_id) {
+  if (s && decision === "approved" && before.decision !== "approved") {
     const pid = `S-${s.id.slice(0, 12)}`;
     const source = s.event_id && /^\d+$/.test(s.event_id) ? `https://groups.gsb.columbia.edu/rsvp?id=${s.event_id}` : null;
     await env.DB.batch<Record<string, unknown>>([
       env.DB.prepare(
         `INSERT INTO person (id, name, headline, current_title, function, source, source_url, last_verified) VALUES (?, ?, ?, ?, NULL, 'CBS event listing', ?, ?) ON CONFLICT(id) DO NOTHING`
-      ).bind(pid, s.speaker_name, `${s.speaker_title} at ${s.company_name}`, s.speaker_title, source, s.event_date || today()),
+      ).bind(pid, s.speaker_name, `${s.speaker_title} at ${s.company_name}`, s.speaker_title, source, verifiedOn(s.event_date)),
       env.DB.prepare(
         `INSERT INTO position (id, person_id, company_id, title, relationship, current, card_kind, source_url, last_verified) VALUES (?, ?, ?, ?, 'Speaker at a CBS event', 1, 'speaker', ?, ?) ON CONFLICT(id) DO NOTHING`
-      ).bind(`X-${pid}`, pid, s.company_id, s.speaker_title, source, s.event_date || today()),
+      ).bind(`X-${pid}`, pid, s.company_id, s.speaker_title, source, verifiedOn(s.event_date)),
+      env.DB.prepare("UPDATE position SET card_kind = 'speaker', company_id = ?, title = ? WHERE id = ?").bind(s.company_id, s.speaker_title, `X-${pid}`),
       env.DB.prepare(
         `INSERT INTO affiliation (id, person_id, type, club, event_name, event_date, source_url, status) VALUES (?, ?, 'Club event speaker', ?, ?, ?, ?, 'approved') ON CONFLICT(id) DO NOTHING`
       ).bind(`A-${pid}`, pid, s.club, s.event_title, s.event_date, source),
     ]);
   }
+  return json({ ok: true });
+}, "team");
+
+/** A live speaker tie (curated or approved from the queue): edit the name, title or event, or take it down and restore it. */
+on("PUT", "/api/team/speaker-ties/:personId", async ({ req, env, params }) => {
+  const b = (await req.json()) as { name?: string; title?: string; eventName?: string; eventDate?: string; hidden?: boolean };
+  const pos = await env.DB.prepare("SELECT id FROM position WHERE person_id = ? AND (relationship = 'Speaker at a CBS event' OR card_kind = 'speaker')").bind(params.personId).first<{ id: string }>();
+  if (!pos) return err(404, "No such speaker tie");
+  const stmts: D1PreparedStatement[] = [];
+  if (b.name?.trim()) stmts.push(env.DB.prepare("UPDATE person SET name = ? WHERE id = ?").bind(b.name.trim(), params.personId));
+  if (b.title?.trim()) stmts.push(env.DB.prepare("UPDATE person SET current_title = ? WHERE id = ?").bind(b.title.trim(), params.personId), env.DB.prepare("UPDATE position SET title = ? WHERE id = ?").bind(b.title.trim(), pos.id));
+  if (b.eventName?.trim() || b.eventDate?.trim()) {
+    const a = await env.DB.prepare("SELECT id FROM affiliation WHERE person_id = ? ORDER BY event_date DESC LIMIT 1").bind(params.personId).first<{ id: string }>();
+    if (a) {
+      if (b.eventName?.trim()) stmts.push(env.DB.prepare("UPDATE affiliation SET event_name = ? WHERE id = ?").bind(b.eventName.trim(), a.id));
+      if (b.eventDate?.trim()) {
+        if (!/^\d{4}-\d{2}(-\d{2})?$/.test(b.eventDate.trim())) return err(400, "Use a date like 2026-12-08");
+        stmts.push(env.DB.prepare("UPDATE affiliation SET event_date = ? WHERE id = ?").bind(b.eventDate.trim(), a.id));
+      }
+    }
+  }
+  if (typeof b.hidden === "boolean") stmts.push(env.DB.prepare("UPDATE position SET card_kind = ? WHERE id = ?").bind(b.hidden ? "hidden" : "speaker", pos.id));
+  if (!stmts.length) return err(400, "Nothing to update");
+  await env.DB.batch(stmts);
   return json({ ok: true });
 }, "team");
 
@@ -689,12 +761,17 @@ on("POST", "/api/team/import", async ({ req, env, who, url }) => {
 /** Quick edits from the CMC view: a company's name, description, stage, careers page. */
 on("PUT", "/api/team/companies/:id", async ({ req, env, params }) => {
   const b = (await req.json()) as Record<string, string>;
-  const fields: [string, string][] = [["name", "name"], ["oneLiner", "one_liner"], ["stage", "stage"], ["careersUrl", "careers_page_url"], ["sector", "sector"]];
+  const fields: [string, string][] = [["name", "name"], ["oneLiner", "one_liner"], ["stage", "stage"], ["careersUrl", "careers_page_url"], ["sector", "sector"], ["hq", "hq"], ["linkedinUrl", "linkedin_url"]];
   const sets = fields.filter(([k]) => typeof b[k] === "string");
-  if (!sets.length) return err(400, "Nothing to update");
-  await env.DB.prepare(`UPDATE company SET ${sets.map(([, col]) => `${col} = ?`).join(", ")}, last_verified = ? WHERE id = ?`)
-    .bind(...sets.map(([k]) => b[k].trim() || null), today(), params.id)
+  const hidden = typeof (b as Record<string, unknown>).hidden === "boolean" ? ((b as Record<string, unknown>).hidden ? 1 : 0) : null;
+  if (!sets.length && hidden === null) return err(400, "Nothing to update");
+  if (sets.some(([k]) => k === "name") && !b.name.trim()) return err(400, "A company needs a name");
+  const cols = [...sets.map(([, col]) => `${col} = ?`), ...(hidden === null ? [] : ["hidden = ?"])];
+  const vals = [...sets.map(([k]) => b[k].trim() || null), ...(hidden === null ? [] : [hidden])];
+  const res = await env.DB.prepare(`UPDATE company SET ${cols.join(", ")}${sets.length ? ", last_verified = ?" : ""} WHERE id = ?`)
+    .bind(...vals, ...(sets.length ? [today()] : []), params.id)
     .run();
+  if (!res.meta.changes) return err(404, "No such company");
   return json({ ok: true });
 }, "team");
 

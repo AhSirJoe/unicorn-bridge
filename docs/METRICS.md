@@ -59,7 +59,7 @@ N is LinkedIn's count on the company's People tab with the CBS school filter. M 
 
 ### Funding facts
 - **Last round, total raised, valuation:** as reported in the cited source (press release or article), with the link and date. "Valuation (reported)" means a reported figure, not our estimate.
-- **When a company didn't disclose its valuation:** Bridge shows the last valuation that was disclosed, with its date (for example "$1.8B, as of Aug 2015"), or "Undisclosed" if none ever was. Aggregator estimates (PitchBook-style guesses with no disclosed source) are never shown as a valuation.
+- **When a company didn't disclose its valuation:** Bridge shows the last valuation that was disclosed, with its date (for example "$1.8B, as of Aug 2015"). If none was disclosed, it shows a labeled estimate ("~$1.4B", "Valuation (estimate)") only when a reputable outlet published one (such as Calcalist) or independent trackers agree within about 10%. Otherwise it says "Undisclosed". A single tracker's figure, or estimates that disagree, are never shown.
 - **Step-up:** last round size ÷ prior round size, when both are known and the prior round is sourced. Cards show it from 1.5×. "First round" means no earlier priced round was disclosed.
 - **Valuation change:** current reported valuation ÷ the prior reported valuation, with both figures and dates.
 - **Months since the last round:** whole calendar months from the round's month to today.
@@ -125,12 +125,13 @@ Every student who joins with a resume and agrees that CBS may share it. Nobody i
 
 The CMC sees counts only, never student names, and never filters or ranks students.
 
-- **Companies with at least one CBS person or speaker:** out of all companies above the inclusion bar.
+- **Companies with at least one CBS person or speaker:** out of all live companies above the inclusion bar. Companies the product team took down are never counted.
 - **Messages sent in the last 7 days:** "Message sent" entries logged by students in the last 7 days.
 - **Interest-list sign-ups:** active entries across all companies.
 - **Contacts sent 5+ messages in the last 7 days:** people who received at least the CMC's number of messages in the last 7 days.
 - **Companies to approach:** companies with 2 or more interest-list sign-ups, most sign-ups first, then most saves.
 - **Demand vs supply:** "No sign-ups yet"; "N students, no roles" when nobody is hiring there in New York; "X students per role" when sign-ups outnumber live roles (sign-ups ÷ roles); otherwise "Roles cover demand".
+- **Viewed (30 days):** distinct students who opened the company's page, or a LinkedIn profile from it, in the last 30 days. The top of the funnel: viewed, then saved, then joined the interest list, then applied.
 - **Saved by:** students who saved the company.
 - **Replies (30 days):** replies students logged in the last 30 days.
 - **Applied:** students tracking at least one role there at Applied, Interviewing or Offer.

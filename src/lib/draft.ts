@@ -111,7 +111,14 @@ export function draftMessage(d: DraftInput): string {
     );
   const shared = tie.sharedEmployers[0];
   if (shared) hooks.push(position.kind === "cbs" && !club ? `We both worked at ${shared}, and we share CBS as well.` : `We both worked at ${shared}.`);
-  else if (position.kind === "cbs" && !club) hooks.push(tie.sameFunction && person.functionId ? `I'm reaching out because we share CBS, and I'm interested in ${phrase(person.functionId)} work like yours.` : "I'm reaching out as a fellow member of the CBS community.");
+  else if (position.kind === "cbs" && !club)
+    hooks.push(
+      d.variant === 1
+        ? "I'm reaching out because we share CBS, and I hoped you could tell me a little about the team."
+        : tie.sameFunction && person.functionId
+          ? `I'm reaching out because we share CBS, and I'm interested in ${phrase(person.functionId)} work like yours.`
+          : "I'm reaching out as a fellow member of the CBS community."
+    );
   if (position.kind === "peer") hooks.push(`We're both at CBS, and I saw you've been working with ${company.name}.`);
   if (!hooks.length && tie.events.length) {
     const ev = tie.events[0];
@@ -168,7 +175,7 @@ export function draftMessage(d: DraftInput): string {
       `Best,\n${full}`
     );
   }
-  const interest = targetRole ? `I noticed the ${roleProse(targetRole.titleAsPosted)} role, and I'm exploring ${fn} roles in ${field}.` : `I'm exploring ${fn} roles in ${field}.`;
+  const interest = `${company.name} is the company I most want to work at. I'm exploring ${fn} roles in ${field}${targetRole ? `, and I noticed the ${roleProse(targetRole.titleAsPosted)} role` : ""}.`;
   return out(
     `Hi ${first},`,
     intro,
@@ -194,25 +201,37 @@ function shortBackground(profile: Profile, tie: Tie): string {
 
 const ROLE_WORD = /\b(manager|director|head|lead|vp|vice president|chief|officer|associate|analyst|engineer|strategist|executive|founder|co-founder|ceo|coo|cfo|cto|cro|cmo|cpo|president|partner|principal|consultant|specialist|advisor|intern|recruiter|scientist|designer|architect|generalist|gm)\b/i;
 
-/** The connection, said plainly: why this person, in one sentence. Only claims what the tie data shows. */
+/** The connection, said plainly: why this person, in one sentence. Only claims what the tie data shows.
+ *  Asking about a role (variant 1) never says the person's work is the job you want, since the role you picked
+ *  may be in a different function; it says why they are the right person to ask. */
 function relevance(d: DraftInput, withRole = true): string {
-  const { tie, position, company, title } = d;
+  const { tie, position, company, title, variant } = d;
   const t = (title || "").split(/,| - | – | \| | \(/)[0].trim();
   // Only name a real job title ("as a Chief of Staff"); a bare function or headline ("Product", "Doing cool things") reads oddly.
   const asRole = withRole && t && t.length <= 42 && ROLE_WORD.test(t) && !/^team member$/i.test(t) ? ` ${asTitle(t)}` : "";
   const emp = tie.sharedEmployers[0];
   const club = tie.sharedClubs[0]?.club;
+  const ev = tie.sharedClubs[0] ?? tie.events[0];
+  const talk = ev && isUpcoming(ev.eventDate) ? `I'm looking forward to your talk at ${club ? `the ${clubShort(club)}` : ev.eventName && ev.eventName.length < 40 ? ev.eventName : "CBS"}` : club ? `Your ${clubShort(club)} talk at CBS stuck with me` : ev ? "Your talk at CBS stuck with me" : "";
+
+  if (variant === 1) {
+    if (emp && position.kind === "cbs") return `We share CBS and ${emp} roots, so you're the first person I wanted to ask.`;
+    if (emp && position.kind === "peer") return `We share CBS and ${emp} roots, and you know ${company.name} from the inside.`;
+    if (emp) return `We both worked at ${emp}, so you're the first person I wanted to ask.`;
+    if (talk) return `${talk}, so I hoped you'd be the right person to ask.`;
+    if (position.kind === "peer") return `We're both at CBS, and you know ${company.name} from the inside.`;
+    if (position.kind === "cbs") return `We share CBS roots, and you'd know the team better than anyone.`;
+    return `You'd know the team better than anyone.`;
+  }
+  const want = `${company.name} is the company I most want to work at`;
   if (emp && position.kind === "cbs") return `We share CBS and ${emp} roots, and your move to ${company.name}${asRole} is exactly the path I hope to take.`;
   if (emp && position.kind === "peer") return `We share CBS and ${emp} roots, and since you worked at ${company.name}, your take would help me a lot.`;
   if (emp) return `We both worked at ${emp}, and your move to ${company.name}${asRole} is exactly the path I hope to take.`;
-  const ev = tie.sharedClubs[0] ?? tie.events[0];
-  if (ev && isUpcoming(ev.eventDate)) return `I'm looking forward to your talk at ${club ? `the ${clubShort(club)}` : ev.eventName && ev.eventName.length < 40 ? ev.eventName : "CBS"}, and ${company.name} is high on my list.`;
-  if (club) return `Your ${clubShort(club)} talk at CBS stuck with me, and ${company.name} is high on my list.`;
-  if (tie.events[0]) return `Your talk at CBS stuck with me, and ${company.name} is high on my list.`;
+  if (talk) return `${talk}, and ${want}.`;
   if (position.kind === "peer") return `We're both at CBS, and since you worked at ${company.name}, your honest take would help me a lot.`;
   if (position.kind === "cbs" && tie.sameFunction) return `We share CBS roots, and your work at ${company.name}${asRole} is the work I hope to do next.`;
-  if (position.kind === "cbs") return `We share CBS roots, and I'd love to hear how you landed at ${company.name}${asRole}.`;
-  return `I'd love to hear how you landed at ${company.name}${asRole}.`;
+  if (position.kind === "cbs") return `We share CBS roots, and ${want}.`;
+  return `${want[0].toUpperCase()}${want.slice(1)}.`;
 }
 
 /** A connection note that fits LinkedIn's 300-character limit: who I am, why you (the connection), one small ask. */
@@ -252,6 +271,12 @@ export function draftLinkedInNote(d: DraftInput): string {
             `Hi ${first}! ${me}. If ${company.name} has a scoped ${fn} project this spring, I'd take it on part-time. Open to a quick chat?`,
           ]
         : [
+            ...(why.includes("most want to work at")
+              ? []
+              : [
+                  `Hi ${first}! ${meLong}${sep} exploring ${fn} roles in ${field}, and ${company.name} is the company I most want to work at. ${why} Would you be open to a 15-minute chat? Thanks!`,
+                  `Hi ${first}! ${me} exploring ${fn} roles, and ${company.name} is the company I most want to work at. ${why} Would you be open to a 15-minute chat? Thanks!`,
+                ]),
             `Hi ${first}! ${meLong}${sep} exploring ${fn} roles in ${field}. ${why} Would you be open to a 15-minute chat in the next few weeks? I'd be grateful for any advice. Thanks!`,
             `Hi ${first}! ${meLong}${sep} exploring ${fn} roles in ${field}. ${why} Would you be open to a 15-minute chat in the next few weeks? Thanks!`,
             `Hi ${first}! ${me} exploring ${fn} roles. ${why} Would you be open to a 15-minute chat in the next few weeks? Thanks!`,

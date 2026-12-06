@@ -311,7 +311,11 @@ function useBridgeState() {
   const setFlagStatus = useCallback((id: string, status: FlagStatus) => api(`/api/team/flags/${encodeURIComponent(id)}`, { method: "PUT", json: { status } }), []);
 
   /* ---------- Funnel events ---------- */
-  const recordEvent = useCallback((type: "draft_opened" | "draft_copied", personId: string) => sync(api("/api/events", { method: "POST", json: { type, personId } })), [sync]);
+  const recordEvent = useCallback(
+    (type: "draft_opened" | "draft_copied" | "company_viewed" | "linkedin_opened", personId: string | null, companyId?: string) =>
+      sync(api("/api/events", { method: "POST", json: { type, personId, companyId } })),
+    [sync]
+  );
 
   const value = useMemo(
     () => ({

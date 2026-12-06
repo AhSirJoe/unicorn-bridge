@@ -54,7 +54,7 @@ export default function PersonDrawer({ personId }: { personId: string }) {
   const [followUp, setFollowUp] = useState(addBusinessDaysISO(5));
   const [joining, setJoining] = useState(false);
   useEffect(() => {
-    if (person && company) recordEvent("draft_opened", person.id);
+    if (person && company) recordEvent("draft_opened", person.id, company.id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [personId]);
 
@@ -77,7 +77,7 @@ export default function PersonDrawer({ personId }: { personId: string }) {
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(text);
-      recordEvent("draft_copied", person.id);
+      recordEvent("draft_copied", person.id, company.id);
       toast("Message copied. Paste it into your email or LinkedIn.");
     } catch {
       toast("Select the text and press Cmd or Ctrl + C to copy.");
@@ -127,7 +127,7 @@ export default function PersonDrawer({ personId }: { personId: string }) {
               {Icon.copy()} Copy
             </button>
             {person.linkedinUrl && (
-              <ExtLink className="btn ghost" href={person.linkedinUrl}>
+              <ExtLink className="btn ghost" href={person.linkedinUrl} onClick={() => recordEvent("linkedin_opened", person.id, company.id)}>
                 {Icon.linkedin()} Open LinkedIn
               </ExtLink>
             )}

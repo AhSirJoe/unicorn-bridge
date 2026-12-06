@@ -18,6 +18,8 @@ A working branch. It does **not** replace `main` or the live Vercel site; nothin
 | My pipeline | A smart table: one row per saved company, the people you contacted nested under it with a stage (Reached out, Has responded, Chat scheduled), follow-up date and notes, all editable in place. "Roles & status" tracks the open roles you care about as Interested, Applied, Interviewing or Offer. Drag rows (or use the arrow keys) to set your own priority order. |
 | Speakers | CBS event speakers and club guests count as ties once reviewed, including upcoming talks ("Speaking at CBS AlleyCon 2027"). |
 | CMC view (top right) | Demand vs supply by company, "Companies to approach" with a drafted invitation, messages this week, no outreach in 90 days, applications per company (counts only), the "busy" threshold, the inclusion bar, the refresh schedule, **Add a company**, and download/upload of every data table (alumni, speakers, CBS events). |
+| Product team console | Companies: edit basics, take a company off the student pages and put it back (nothing deleted), add one. Speakers: approve from the campus-events queue (adding the company if it's new), edit, take down and restore, for both queue and curated speakers. |
+| CMC top of funnel | Viewed (30 days) per company: distinct students who opened its page or a LinkedIn profile from it, next to saved, interest list and applied. |
 | Privacy | Anyone listed can remove themselves on a public page that needs no sign-in (its own small Worker, `remove/`), linked from the footer and every person. The CMC sees counts, never student names. The Product team funnel counts real students only. |
 
 ## Changed

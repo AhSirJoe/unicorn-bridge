@@ -69,6 +69,11 @@ export async function seedDemoActivity(env: Env, students = 60) {
       }
     }
     stmts.push(env.DB.prepare("INSERT INTO usage_event (id, user_id, type, at) VALUES (?, ?, 'draft_opened', ?)").bind(`${uid}-ev`, uid, at(10)));
+    // Students browse more companies than they save: a view for each saved company, plus a few they only looked at.
+    const viewed = new Set(chosen);
+    const extra = 2 + Math.floor(r() * 6);
+    while (viewed.size < chosen.size + extra) viewed.add(pick().id);
+    for (const cid of viewed) stmts.push(env.DB.prepare("INSERT INTO usage_event (id, user_id, type, company_id, at) VALUES (?, ?, 'company_viewed', ?, ?)").bind(`${uid}-v-${cid}`, uid, cid, at(Math.floor(r() * 28))));
   }
   for (let i = 0; i < stmts.length; i += 90) await env.DB.batch(stmts.slice(i, i + 90));
   return { students, rows: stmts.length };

@@ -18,7 +18,7 @@ export function BusyTag() {
 
 /** Requirement 5: name, title, CBS affiliation, why they relate to me, LinkedIn link, source and date. */
 export default function PersonCard({ data }: { data: PersonCardData }) {
-  const { myInteractions } = useBridge();
+  const { myInteractions, recordEvent } = useBridge();
   const [params, setParams] = useSearchParams();
   const { person, position, tie, busy } = data;
   const first = person.name.split(" ")[0];
@@ -67,7 +67,7 @@ export default function PersonCard({ data }: { data: PersonCardData }) {
       <div className="side">
         <div style={{ display: "flex", gap: 6 }}>
           {person.linkedinUrl && (
-            <ExtLink className="btn ghost sm" href={person.linkedinUrl}>
+            <ExtLink className="btn ghost sm" href={person.linkedinUrl} onClick={() => recordEvent("linkedin_opened", person.id, position.companyId)}>
               {Icon.linkedin()}
               <span className="sr">{person.name} on LinkedIn</span>
             </ExtLink>
