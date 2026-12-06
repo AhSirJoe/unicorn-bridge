@@ -282,7 +282,8 @@ export function companyPattern(companyId: string, db: Db): Pattern | null {
 
 /* ---------- Formatting helpers ---------- */
 export const money = (m: number) => (m >= 1000 ? `$${(m / 1000).toFixed(m % 1000 === 0 ? 0 : 1)}B` : `$${Math.round(m)}M`);
-export const billions = (b: number) => `$${b >= 10 ? Math.round(b) : b.toFixed(b % 1 === 0 ? 0 : 2).replace(/0$/, "")}B`;
+export const billions = (b: number) =>
+  b < 1 ? `$${Math.round(b * 1000)}M` : `$${b >= 10 ? Math.round(b) : b.toFixed(b % 1 === 0 ? 0 : 2).replace(/0$/, "")}B`;
 export const fmtDate = (iso: string, opts: Intl.DateTimeFormatOptions = { month: "short", day: "numeric", year: "numeric" }) =>
   new Date(iso.length === 10 ? iso + "T12:00:00" : iso).toLocaleDateString("en-US", opts);
 export const fmtMonth = (iso: string) => fmtDate(iso, { month: "short", year: "numeric" });

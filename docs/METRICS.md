@@ -59,10 +59,11 @@ CBS people and CBS speakers at the company, counted apart. People who asked to b
 N is LinkedIn's count on the company's People tab with the CBS school filter. M is the number we show after hiding investors, board members, advisors, former staff and non-degree programs.
 
 ### Funding facts
-- **Last round, total raised, valuation:** as reported in the cited source (press release or article), with the link and date. "Valuation (reported)" means a reported figure, not our estimate.
+- **Last round, total raised, valuation:** as reported in the cited source (press release, article or PitchBook's deal record), with the link and date. "Valuation (reported)" means a reported post-money figure, not our estimate. PitchBook's model-based "Valuation Estimate" and its estimated deal sizes (marked E) are never used. Total raised counts equity; debt facilities are named in the funding source line.
 - **When a company didn't disclose its valuation:** Bridge shows the last valuation that was disclosed, with its date (for example "$1.8B, as of Aug 2015"). If none was disclosed, it shows a labeled estimate ("~$1.4B", "Valuation (estimate)") only when a reputable outlet published one (such as Calcalist) or independent trackers agree within about 10%. Otherwise it says "Undisclosed". A single tracker's figure, or estimates that disagree, are never shown.
-- **Step-up:** last round size ÷ prior round size, when both are known and the prior round is sourced. Cards show it from 1.5×. "First round" means no earlier priced round was disclosed.
-- **Valuation change:** current reported valuation ÷ the prior reported valuation, with both figures and dates.
+- **Valuation step-up:** current post-money valuation ÷ the prior round's post-money valuation, when both are reported (the same measure PitchBook calls "Valuation Step-up"). Shown with both figures.
+- **Step-up (round size):** when the valuations aren't both known, last round size ÷ prior round size, when both are known and the prior round is sourced. "First round" means no earlier priced round was disclosed.
+- Cards show either step-up from 1.5×, the valuation step-up first.
 - **Months since the last round:** whole calendar months from the round's month to today.
 - **Team size:** LinkedIn's employee band (for example 501–1,000), with a source link.
 - **Stage:** the round name as reported. Round names can mislead (some seed rounds value a company at $1B+), so total raised is the better signal.
