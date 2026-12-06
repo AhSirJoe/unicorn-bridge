@@ -13,6 +13,7 @@ export const CLUBS: ClubHelper[] = [
   { id: "CEO", name: "Columbia Entrepreneurs Organization (CEO)", short: "Columbia Entrepreneurs Organization" },
   { id: "VCC", name: "Venture Capital Club" },
   { id: "PEC", name: "Private Equity Club" },
+  { id: "IBC", name: "Investment Banking Club" },
   { id: "CETA", name: "Entrepreneurship Through Acquisition Club" },
   { id: "MCA", name: "Management Consulting Association" },
   { id: "GREEN", name: "Green Business Club" },

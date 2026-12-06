@@ -583,7 +583,7 @@ function RoleRow({ r, onFlag, needsVisa, cbsHere }: { r: Role; onFlag: () => voi
 /** The company's CBS history: info sessions, HQ visits and who came. A strong signal that they hire from CBS. */
 function CbsHistory({ items, name, openPerson }: { items: CompanyEngagement[]; name: string; openPerson: (id: string) => void }) {
   const { db } = useBridge();
-  const years = [...new Set(items.map((e) => e.academicYear ?? "Other"))];
+  const years = [...new Set(items.map((e) => e.academicYear ?? "Date not listed"))];
   const types = [...new Set(items.map((e) => e.type))];
   return (
     <section className="history-band" aria-labelledby="h-history">
@@ -598,7 +598,7 @@ function CbsHistory({ items, name, openPerson }: { items: CompanyEngagement[]; n
           <div key={y} className="hcol">
             <div className="hyear">{y.replace("-", "–")}</div>
             {items
-              .filter((e) => (e.academicYear ?? "Other") === y)
+              .filter((e) => (e.academicYear ?? "Date not listed") === y)
               .map((e) => (
                 <div key={e.id} className={`hitem ${e.type === "HQ visit" ? "visit" : "session"}`}>
                   <b>

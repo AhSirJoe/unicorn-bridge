@@ -6,6 +6,6 @@ dist
 *.tsbuildinfo
 
 # Real seed data: never commit (public repo)
-data/
+/data/
 .wrangler/
 .dev.vars

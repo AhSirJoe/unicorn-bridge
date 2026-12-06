@@ -200,7 +200,7 @@ export function tieFor(person: Person, position: Position, profile: Profile | nu
       const isClub = !!a.club && CLUBS.some((c) => c.id === a.club);
       const name = a.eventName ? (/info session|visit|panel|talk|dinner|trek/i.test(a.eventName) && !/^the /i.test(a.eventName) ? `the ${a.eventName}` : a.eventName) : "a CBS event";
       const verb = isUpcoming(a.eventDate) ? "Speaking at" : "Spoke at";
-      reasons.push({ kind: "speaker", text: isClub ? `${verb} a ${clubShort(a.club!)} event: ${a.eventName}${when}` : `${verb} ${name}${when}` });
+      reasons.push({ kind: "speaker", text: isClub ? `${verb} ${/^[aeiou]/i.test(clubShort(a.club!)) ? "an" : "a"} ${clubShort(a.club!)} event: ${a.eventName}${when}` : `${verb} ${name}${when}` });
     }
   const primary = KIND_ORDER.find((k) => reasons.some((r) => r.kind === k)) ?? null;
   return { cbsLink, sharedGround, strength, label, reasons, primary, sharedEmployers, sharedClubs, sameFunction, events };
