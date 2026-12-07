@@ -2,13 +2,9 @@
 
 Kept up to date as facts are filled in. Last updated Dec 7, 2026 (48 companies now have a valuation step-up). Definitions: [METRICS.md](METRICS.md).
 
-## 1. Decide: PitchBook lists these as acquired
-Bridge includes only private, venture-backed companies. PitchBook shows:
-- [ ] **Reflection AI:** merger/acquisition, Oct 12, 2026 (terms undisclosed).
-- [ ] **Trumid:** merger/acquisition, Oct 19, 2026, $1.97B.
-- [ ] **YipitData:** merger/acquisition, Aug 20, 2026.
-
-Hide each one if confirmed (team console, or `UPDATE company SET hidden=1`).
+## 1. PitchBook errors to report (Data Feedback in PitchBook)
+- [ ] **Reflection AI:** PitchBook shows a merger/acquisition on Oct 12, 2026; it was not acquired.
+- [ ] **YipitData:** PitchBook shows a merger/acquisition on Aug 20, 2026; it was not acquired.
 
 ## 2. Valuation step-up: still missing for companies with CBS people
 - [ ] **CAIS:** PitchBook has only a service-provider profile for CAIS, with no funding rounds. Use press releases.
@@ -35,7 +31,7 @@ Valuation shown only as an estimate: Datarails, Sentra, Talkiatry.
 - [ ] **Clear Street:** PitchBook lists an IPO in Feb 2026; the IPO was withdrawn. Keep as private.
 
 ## 7. Hidden as no longer private
-Hugging Face (acquired Sep 2026) and OpenRouter (acquired Nov 2026), per PitchBook. Hidden on Dec 7.
+Hugging Face (acquired Sep 2026), OpenRouter (acquired Nov 2026) and Trumid (acquired Oct 2026, $1.97B). Hidden on Dec 7.
 
 ## 8. People and events
 - [ ] Pearl Health: date of the Healthcare Leadership Series talk (the event page is members-only).

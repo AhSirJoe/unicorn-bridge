@@ -543,7 +543,11 @@ function RoleRow({ r, onFlag, needsVisa, cbsHere }: { r: Role; onFlag: () => voi
         </div>
       </div>
       <div className="right">
-        {status === "Live" ? <span className="pill good">Live</span> : <span className="pill grey" title={`Not re-verified in the last ${UNVERIFIED_AFTER_DAYS} days`}>Unverified</span>}
+        {status === "Unverified" && (
+          <span className="pill grey" title={`Not re-verified in the last ${UNVERIFIED_AFTER_DAYS} days`}>
+            Unverified
+          </span>
+        )}
       </div>
       {cbsHere && cbsHere.length > 0 && (
         <p className="small cbshere" style={{ gridColumn: "1 / -1" }}>
@@ -560,9 +564,11 @@ function RoleRow({ r, onFlag, needsVisa, cbsHere }: { r: Role; onFlag: () => voi
           <b>{r.jobType}</b>
         </span>
         <span title={r.payEvidence ?? undefined}>{r.payStated ? `Pay: ${r.payStated}` : "Pay not stated"}</span>
-        <span title={r.visaEvidence ? `"${r.visaEvidence}"` : "The posting doesn't say"}>
-          <VisaLabel v={r.visaStated} />
-        </span>
+        {r.visaStated !== "Not stated" && (
+          <span title={r.visaEvidence ? `"${r.visaEvidence}"` : undefined}>
+            <VisaLabel v={r.visaStated} />
+          </span>
+        )}
         <ExtLink href={r.postingUrl}>View posting {Icon.ext()}</ExtLink>
         <span>
           {r.postedDate ? `Posted ${fmtDate(r.postedDate, { month: "short", day: "numeric" })} · ` : ""}Verified {verifiedLabel(r.lastVerified)}

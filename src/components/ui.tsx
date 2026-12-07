@@ -22,9 +22,11 @@ export function TiePill({ tie, suffix = "" }: { tie: Pick<Tie, "label" | "streng
   );
 }
 
+/** Shown only when a posting states its visa policy; most postings don't, so "Not stated" is left unsaid. */
 export function VisaLabel({ v, prefix = "Visa" }: { v: VisaStated; prefix?: string }) {
-  const cls = v === "Yes" ? "yes" : v === "No" ? "no" : "ns";
-  const txt = v === "Yes" ? "Stated yes" : v === "No" ? "Stated no" : "Not stated";
+  if (v !== "Yes" && v !== "No") return null;
+  const cls = v === "Yes" ? "yes" : "no";
+  const txt = v === "Yes" ? "Stated yes" : "Stated no";
   return (
     <span className={`visa ${cls}`}>
       {prefix}: {txt}

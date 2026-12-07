@@ -97,14 +97,14 @@ Each company's own public job board (Greenhouse, Ashby or Lever), read through t
 ### "Open roles", "NYC business roles of N on the board"
 Open roles is the number of live NYC or remote-US business roles. N is every open posting on the company's board, including engineering and roles in other cities.
 
-### Live and Unverified
-Every refresh marks each posting it still finds as verified today, and closes postings that are gone. A role counts as Unverified once it misses a scheduled refresh: the CMC's refresh interval plus 3 days, and never less than 14 days. Unverified roles are left out of counts.
+### Which roles are shown, and "Unverified"
+Every refresh reads each company's job board, marks each posting it still finds as verified today, and closes postings that are gone, so a closed role disappears at the next refresh. Every role shows the date it was last verified. A role that misses a scheduled refresh (the CMC's refresh interval plus 3 days, and never less than 14 days) gets an "Unverified" tag and is left out of counts. Verified roles carry no tag.
 
 ### Posted date and "posted in the last 30 days"
 The posting date the job board gives; if it gives none, the day Bridge first saw the posting. "NYC business roles posted in the last 30 days" counts roles whose posted date is 30 days ago or later.
 
 ### Pay and visa
-Shown only when the posting states them, with the sentence they came from. A company's visa label: "Stated yes" if any live posting says it sponsors, "Stated no" if any says it doesn't and none says yes, otherwise "Not stated". Bridge never guesses a visa policy.
+Pay is shown when the posting states it, with the sentence it came from. A visa label appears only when a posting states its sponsorship policy: "Visa: Stated yes" or "Visa: Stated no", with the sentence. Most postings say nothing, and then no label is shown. A company's label is "Stated yes" if any of its roles says it sponsors, or "Stated no" if any says it doesn't and none says yes. Bridge never guesses a visa policy. Students who need a visa can hide companies whose postings state no sponsorship.
 
 ## Outreach and your pipeline
 

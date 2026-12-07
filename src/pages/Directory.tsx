@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useBridge, useToast } from "../lib/store";
 import { FUNCTIONS, SECTORS, fnName, fnShort } from "../data/helpers";
-import type { Company, JobType, VisaStated } from "../data/types";
+import type { Company, JobType } from "../data/types";
 import { isRecruitingEvent, FUNDING_BANDS, billions, cbsCountLabel, money, roundDateLabel, valuationChange } from "../lib/compute";
 import { SORTS, companyRows, inSectors, sortRows } from "../lib/match";
 import { CompanyLogo, Dialog, TiePill, VisaLabel } from "../components/ui";
@@ -15,11 +15,6 @@ const STAGES: { id: string; label: string; test: (c: Company) => boolean }[] = [
   { id: "other", label: "Venture or not reported", test: (c) => !c.stage || /venture/i.test(c.stage) },
 ];
 const TYPES: JobType[] = ["Full-time", "Internship", "Part-time"];
-const VISAS: { v: VisaStated; label: string }[] = [
-  { v: "Yes", label: "Stated yes" },
-  { v: "No", label: "Stated no" },
-  { v: "Not stated", label: "Not stated" },
-];
 
 /** Screen 2: find companies worth pursuing. Set-up answers apply by default (P1, P3). */
 export default function Directory() {
@@ -37,6 +32,7 @@ export default function Directory() {
   };
   const fns = listParam("fn", targets);
   const visas = listParam("visa", visaDefault);
+  const hideNoVisa = visas.length > 0 && !visas.includes("No");
   const stages = listParam("stage", []);
   const types = listParam("type", []);
   const fund = params.get("fund") ?? "";
@@ -82,7 +78,7 @@ export default function Directory() {
 
   const usingTargets = params.get("fn") === null && targets.length > 0;
   const usingVisa = params.get("visa") === null && !!profile?.needsVisa;
-  const nFilters = fns.length + stages.length + types.length + visas.length + sectors.length + (fund ? 1 : 0) + (unicorn ? 1 : 0) + (withPeople ? 1 : 0) + (hiringNow ? 1 : 0);
+  const nFilters = fns.length + stages.length + types.length + (hideNoVisa ? 1 : 0) + sectors.length + (fund ? 1 : 0) + (unicorn ? 1 : 0) + (withPeople ? 1 : 0) + (hiringNow ? 1 : 0);
   const clearAll = () => set({ fn: "any", visa: "any", sec: "any", stage: null, type: null, fund: null, unicorn: null, people: null, hiring: null, q: null });
 
   const filters = (
@@ -154,13 +150,11 @@ export default function Directory() {
           Visa sponsorship
         </div>
         <div className="chips">
-          {VISAS.map(({ v, label }) => (
-            <button key={v} className="chip" aria-pressed={visas.includes(v)} onClick={() => toggle("visa", visas, v)}>
-              {label}
-            </button>
-          ))}
+          <button className="chip" aria-pressed={hideNoVisa} onClick={() => set({ visa: hideNoVisa ? "any" : "Yes,Not stated" })}>
+            Hide companies that state no sponsorship
+          </button>
         </div>
-        <span className="small muted">As stated on live postings only.</span>
+        <span className="small muted">Most postings don't say. Bridge shows a visa label only when a posting states its policy.</span>
       </div>
       <div className="grp">
         <div className="sec-title" style={{ margin: 0 }}>
