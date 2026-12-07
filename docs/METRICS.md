@@ -20,11 +20,15 @@ Four things, each counted once (0 to 4 in total):
 4. **Your target function:** their current title reads into one of the functions you picked in set-up (the same eight functions used for roles). Profile titles are read with a few extra rules for executive and short titles ("CFO" is Strategic Finance, "CRO" is Go-to-market, "Product @ Cyera" is Product).
 
 ### How is the level set?
-- **Strong:** 2 or more things in common.
-- **Warm:** 1 thing in common, for a CBS person, or for a speaker whose talk was at a club you're in.
-- **Light:** a speaker whose only link is a talk at another CBS event.
+Strong ties are always CBS people.
+- **Strong:** a CBS person with at least one more thing in common (2 or more in total).
+- **Warm:** a CBS person with nothing else in common yet; or a speaker who isn't CBS but spoke at a club you're in, shares a past employer with you, or works in a function you're targeting.
+- **Light:** a speaker who isn't CBS and whose only link is a talk at another CBS event.
 
-Examples: a CBS alum who works in a function you're targeting is Strong (CBS + function). A CBS alum who came to campus for an info session is Strong (CBS + spoke at CBS). A CBS alum with nothing else in common is Warm. A non-CBS founder who spoke at a club you're in is Warm; if they also work in your function, they are Strong.
+Examples: a CBS alum who works in a function you're targeting is Strong (CBS + function). A CBS alum who came to campus for a talk is Strong (CBS + spoke at CBS). A CBS alum with nothing else in common is Warm. A founder who isn't CBS but spoke at a club you're in is Warm, and stays Warm even if they also work in your function: shared school is what makes a tie strong.
+
+### Why can't a speaker be a Strong tie?
+A shared school is the closest link Bridge can see, and it's what students told us gets a reply. A speaker who isn't CBS came to campus once; that makes them open to CBS, not connected to you. So speakers rank below CBS people with the same things in common.
 
 Adding your past employers in set-up (or uploading your resume) finds more Strong ties, since a shared employer is one more thing in common.
 
@@ -61,9 +65,10 @@ N is LinkedIn's count on the company's People tab with the CBS school filter. M 
 ### Funding facts
 - **Last round, total raised, valuation:** as reported in the cited source (press release, article or PitchBook's deal record), with the link and date. "Valuation (reported)" means a reported post-money figure, not our estimate. PitchBook's model-based "Valuation Estimate" and its estimated deal sizes (marked E) are never used. Total raised counts equity; debt facilities are named in the funding source line.
 - **When a company didn't disclose its valuation:** Bridge shows the last valuation that was disclosed, with its date (for example "$1.8B, as of Aug 2015"). If none was disclosed, it shows a labeled estimate ("~$1.4B", "Valuation (estimate)") only when a reputable outlet published one (such as Calcalist) or independent trackers agree within about 10%. Otherwise it says "Undisclosed". A single tracker's figure, or estimates that disagree, are never shown.
-- **Valuation step-up:** current post-money valuation ÷ the prior round's post-money valuation, when both are reported (the same measure PitchBook calls "Valuation Step-up"). Shown with both figures.
-- **Step-up (round size):** when the valuations aren't both known, last round size ÷ prior round size, when both are known and the prior round is sourced. "First round" means no earlier priced round was disclosed.
-- Cards show either step-up from 1.5×, the valuation step-up first.
+- **Valuation step-up:** the post-money valuation at the latest round ÷ the post-money valuation at the round before it (the measure PitchBook calls "Valuation Step-up"). Example: Reflection AI, $545M at its Series A (Mar 2025) → $8B at its Series B (Oct 2025) = 14.7×. It is about price, never about how much was raised: a bigger round is not a step-up.
+- Shown only when both valuations are reported post-money figures. Not shown when either is an estimate, when a valuation was stated pre-money and the round size is unknown, or when the latest valuation comes from a tender or secondary sale after the last round (a price for existing shares, not a new round). Then the company page says "Not available".
+- "First round" means no earlier priced round was disclosed, so there is nothing to compare.
+- Company cards show the valuation step-up from 1.5×; the company page shows it at any value, with both figures and the prior round's date.
 - **Months since the last round:** whole calendar months from the round's month to today.
 - **Team size:** LinkedIn's employee band (for example 501–1,000), with a source link.
 - **Stage:** the round name as reported. Round names can mislead (some seed rounds value a company at $1B+), so total raised is the better signal.

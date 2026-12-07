@@ -3,7 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useBridge, useToast } from "../lib/store";
 import { FUNCTIONS, SECTORS, fnName, fnShort } from "../data/helpers";
 import type { Company, JobType, VisaStated } from "../data/types";
-import { isRecruitingEvent, FUNDING_BANDS, billions, cbsCountLabel, money, roundDateLabel, stepUp, valuationChange } from "../lib/compute";
+import { isRecruitingEvent, FUNDING_BANDS, billions, cbsCountLabel, money, roundDateLabel, valuationChange } from "../lib/compute";
 import { SORTS, companyRows, inSectors, sortRows } from "../lib/match";
 import { CompanyLogo, Dialog, TiePill, VisaLabel } from "../components/ui";
 import { Icon } from "../components/icons";
@@ -260,7 +260,6 @@ export default function Directory() {
             )}
             {rows.map(({ c, best, hired, visa, live, targetRoles, peers }) => {
               const saved = !!savedFor(c.id);
-              const step = stepUp(c);
               const val = valuationChange(c);
               return (
                 <article key={c.id} className="card co" style={{ position: "relative" }}>
@@ -291,11 +290,7 @@ export default function Directory() {
                           <b>{c.valuationEstimate ? "~" : ""}{billions(c.valuationB)}</b> {c.valuationEstimate ? "valuation (est.)" : "valuation"}
                         </span>
                       ) : null}
-                      {val ? (
-                        val.ratio >= 1.5 && <span>{val.ratio.toFixed(1)}× valuation step-up</span>
-                      ) : (
-                        step !== null && step >= 1.5 && <span>{step.toFixed(1)}× step-up</span>
-                      )}
+                      {val && val.ratio >= 1.5 && <span>{val.ratio.toFixed(1)}× valuation step-up</span>}
                     </div>
                     <div className="tags">
                       {hired.map((f) => (

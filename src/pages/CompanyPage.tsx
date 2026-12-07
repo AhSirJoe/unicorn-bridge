@@ -3,7 +3,7 @@ import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
 import { useBridge, useToast } from "../lib/store";
 import { fnName, fnShort } from "../data/helpers";
 import type { CompanyEngagement, Role } from "../data/types";
-import { UNVERIFIED_AFTER_DAYS, billions, cbsCountLabel, companyPattern, displayTitle, fmtDate, functionsHired, monthsSinceRound, money, newRoles30d, peersAt, peopleAt, peopleCards, roleStatus, roundDateLabel, stepUp, TIE_RULE, tieCountsByType, valuationChange, verifiedLabel, isUpcoming } from "../lib/compute";
+import { UNVERIFIED_AFTER_DAYS, billions, cbsCountLabel, companyPattern, displayTitle, fmtDate, functionsHired, monthsSinceRound, money, newRoles30d, peersAt, peopleAt, peopleCards, roleStatus, roundDateLabel, TIE_RULE, tieCountsByType, valuationChange, verifiedLabel, isUpcoming } from "../lib/compute";
 import { Avatar, CompanyLogo, ExtLink, Source, VisaLabel } from "../components/ui";
 import { Icon } from "../components/icons";
 import PersonCard from "../components/PersonCard";
@@ -78,10 +78,9 @@ export default function CompanyPage() {
   const shownRoles = showAll ? listed : listed.slice(0, 8);
   const hired = functionsHired(c.id, db.roles);
   const months = monthsSinceRound(c);
-  const step = stepUp(c);
-  // A sourced "None: …" label means there was no earlier priced round to compare with.
-  const firstRound = !step && /^none\b/i.test(c.priorRoundLabel ?? "");
   const val = valuationChange(c);
+  // A sourced "None: …" label means there was no earlier priced round to compare with.
+  const firstRound = !val && /^none\b/i.test(c.priorRoundLabel ?? "");
   const newRoles = newRoles30d(c.id, db.roles);
   const pattern = companyPattern(c.id, db);
   const history = db.engagements.filter((e) => e.companyId === c.id);
@@ -229,15 +228,13 @@ export default function CompanyPage() {
                 <div className="k">since the last round{c.lastRoundDate ? ` (${roundDateLabel(c.lastRoundDate)})` : ""}</div>
               </div>
               <div>
-                <div className="v">{val ? `${val.ratio.toFixed(1)}×` : step ? `${step.toFixed(1)}×` : firstRound ? "First round" : "Not disclosed"}</div>
+                <div className="v">{val ? `${val.ratio.toFixed(1)}×` : firstRound ? "First round" : "Not available"}</div>
                 <div className="k">
                   {val
-                    ? `valuation, ${billions(val.from)} → ${billions(val.to)}`
-                    : step
-                      ? `step-up from the ${c.priorRoundLabel ?? "prior round"}${c.priorRoundDate ? ` (${roundDateLabel(c.priorRoundDate)})` : ""}: ${money(c.priorRoundSize!)} → ${money(c.lastRoundSize!)}`
-                      : firstRound
-                        ? "no earlier priced round disclosed"
-                        : "step-up: the prior round's size wasn't disclosed"}
+                    ? `valuation step-up: ${billions(val.from)}${val.since ? ` (${roundDateLabel(val.since)})` : ""} → ${billions(val.to)}`
+                    : firstRound
+                      ? "valuation step-up: no earlier priced round was disclosed"
+                      : "valuation step-up: needs the reported post-money of this round and the one before"}
                 </div>
               </div>
               <div>

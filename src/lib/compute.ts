@@ -2,11 +2,12 @@
  * Computed values. Nothing here uses AI and nothing ranks students or scores companies.
  *  - Role status: Live until a role misses a scheduled refresh (the CMC's interval plus 3 days, at least 14 days), then Unverified.
  *    Closed roles never reach the app.
- *  - Momentum: months since the last round, step-up vs the prior round, valuation change. Facts only.
+ *  - Momentum: months since the last round and the valuation step-up (post-money ÷ the prior round's post-money). Facts only.
  *  - Tie strength (orders people cards for one student, never shown to anyone else). Full definitions: docs/METRICS.md.
  *      Things in common (0–4): a CBS person (alum, student or staff), spoke at a CBS or club event,
  *      a shared past employer, works in a function you target.
- *      Strong: 2 or more. Warm: 1, for a CBS person or a speaker at a club you're in.
+ *      Strong: a CBS person with 2 or more (being CBS plus one more). Warm: a CBS person with nothing else, or a speaker
+ *      who isn't CBS but spoke at a club you're in, shares your employer or works in your function.
  *      Light: a speaker whose only link is a talk at another CBS event. Within a level: more in common first, then CBS people
  *      before speakers, then shared club, employer, function; contacts not tagged busy first.
  *  - Who appears was decided by the data (show_on_card), not here.
@@ -77,15 +78,24 @@ export function monthsSinceRound(c: Company, now = new Date()): number | null {
   if (!d) return null;
   return Math.max(0, (now.getFullYear() - d.getFullYear()) * 12 + (now.getMonth() - d.getMonth()));
 }
-/** Last round ÷ prior round, when both are known. Equal sizes count only when the prior round is sourced (a label),
- *  since an unsourced copy of the last round is a placeholder, not a 1.0× step-up. */
-export function stepUp(c: Company): number | null {
-  if (!c.lastRoundSize || !c.priorRoundSize) return null;
-  if (c.lastRoundSize === c.priorRoundSize && !c.priorRoundLabel) return null;
-  return c.lastRoundSize / c.priorRoundSize;
+/** The last month a round date covers: "2026-Q1" → "2026-03", "2024" → "2024-12", "2026-02-10" → "2026-02". */
+function lastMonthOf(d: string | null | undefined): string | null {
+  if (!d) return null;
+  const q = d.match(/^(\d{4})-Q([1-4])$/);
+  if (q) return `${q[1]}-${String(Number(q[2]) * 3).padStart(2, "0")}`;
+  if (/^\d{4}$/.test(d)) return `${d}-12`;
+  return /^\d{4}-\d{2}/.test(d) ? d.slice(0, 7) : null;
 }
+/**
+ * Valuation step-up: the post-money valuation at the latest round ÷ the post-money valuation at the round before it.
+ * Only when both are reported (not estimates). A valuation dated after the last round (a tender or secondary sale)
+ * is not a round price, so it gets no step-up.
+ */
 export function valuationChange(c: Company) {
-  if (!c.valuationB || !c.priorValuationB) return null;
+  if (!c.valuationB || !c.priorValuationB || c.valuationEstimate) return null;
+  const val = lastMonthOf(c.valuationDate), round = lastMonthOf(c.lastRoundDate), prior = lastMonthOf(c.priorValuationDate);
+  if (val && round && val > round) return null;
+  if (val && prior && prior >= val) return null;
   return { from: c.priorValuationB, to: c.valuationB, since: c.priorValuationDate, ratio: c.valuationB / c.priorValuationB };
 }
 
@@ -186,8 +196,9 @@ export function tieFor(person: Person, position: Position, profile: Profile | nu
   const sameFunction = !!(profile && person.functionId && profile.targetFunctions.includes(person.functionId));
   // Being a CBS person counts, and so does speaking at any CBS or club event: an alum who came to campus is 2.
   const sharedGround = (position.kind === "cbs" ? 1 : 0) + (events.length ? 1 : 0) + (sharedEmployers.length ? 1 : 0) + (sameFunction ? 1 : 0);
-  // Strong takes 2 or more. One is Warm for a CBS person or a speaker at a club you're in; a talk elsewhere alone is Light.
-  const strength = !cbsLink ? 0 : sharedGround >= 2 ? 3 : cbsLink === 2 || sharedClubs.length ? 2 : 1;
+  // Strong ties are always CBS people: being CBS plus at least one more thing. A speaker who isn't CBS is at most Warm
+  // (a talk at a club you're in, a shared employer or your function); a talk elsewhere alone is Light.
+  const strength = !cbsLink ? 0 : cbsLink === 2 ? (sharedGround >= 2 ? 3 : 2) : sharedClubs.length || sharedEmployers.length || sameFunction ? 2 : 1;
   const label = strength === 3 ? "Strong" : strength === 2 ? "Warm" : strength === 1 ? "Light" : "None";
 
   const reasons: TieReason[] = [];
@@ -211,8 +222,8 @@ export function tieFor(person: Person, position: Position, profile: Profile | nu
 export const TIE_RULE = {
   summary: "Everyone here has a CBS link. Four things count: being a CBS person, having spoken at a CBS or club event, a past employer you share, and working in a function you're targeting.",
   levels: [
-    { label: "Strong", example: "2 or more, e.g. a CBS alum in your function, or one who spoke on campus" },
-    { label: "Warm", example: "1: a CBS person, or a speaker at a club you're in" },
+    { label: "Strong", example: "a CBS person plus one more thing, e.g. a CBS alum in your function, or one who spoke on campus" },
+    { label: "Warm", example: "a CBS person with nothing else yet, or a speaker who isn't CBS but spoke at your club, shares your employer or works in your function" },
     { label: "Light", example: "a speaker at another CBS event, nothing else yet" },
   ],
   order: "People are ordered by how strong the tie is for you.",
