@@ -55,7 +55,6 @@ export interface Company {
   stage: string | null; // as reported ("Series E", "Venture"); null when not reported
   lastRoundSize: number | null; // USD millions
   lastRoundDate: string | null; // "2026-10" or "2026-Q1"
-  priorRoundSize: number | null;
   totalRaised: number | null;
   investors: string | null;
   valuationB: number | null; // reported, USD billions
