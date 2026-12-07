@@ -177,9 +177,7 @@ export default function CompanyPage() {
                 <div className="s">
                   {c.valuationEstimate
                     ? "Press estimate; the company hasn't disclosed it"
-                    : val
-                      ? `Up from ${billions(val.from)}${val.since ? ` in ${roundDateLabel(val.since)}` : ""}`
-                      : c.valuationB
+                    : c.valuationB
                         ? c.valuationDate
                           ? `As of ${roundDateLabel(c.valuationDate)}`
                           : "As reported"
@@ -231,10 +229,10 @@ export default function CompanyPage() {
                 <div className="v">{val ? `${val.ratio.toFixed(1)}×` : firstRound ? "First round" : "Not available"}</div>
                 <div className="k">
                   {val
-                    ? `valuation step-up: ${billions(val.from)}${val.since ? ` (${roundDateLabel(val.since)})` : ""} → ${billions(val.to)}`
+                    ? `valuation step-up${val.rounds ? `, ${val.rounds}` : ""}${val.source ? ` · ${val.source}` : ""}`
                     : firstRound
                       ? "valuation step-up: no earlier priced round was disclosed"
-                      : "valuation step-up: needs the reported post-money of this round and the one before"}
+                      : "valuation step-up: not reported for this company"}
                 </div>
               </div>
               <div>

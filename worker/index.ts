@@ -214,7 +214,7 @@ function companyOut(c: Record<string, unknown>) {
   return {
     id: c.id, name: c.name, oneLiner: c.one_liner, hq: c.hq, sector: c.sector, stage: c.stage,
     lastRoundSize: num(c.last_round_size_musd), lastRoundDate: c.last_round_date,
-    totalRaised: num(c.total_raised_musd), investors: c.investors, valuationB: num(c.valuation_busd), valuationEstimate: !!Number(c.valuation_estimate), priorValuationB: num(c.prior_valuation_busd),
+    totalRaised: num(c.total_raised_musd), investors: c.investors, valuationB: num(c.valuation_busd), valuationEstimate: !!Number(c.valuation_estimate), stepUp: num(c.step_up), stepUpRounds: c.step_up_rounds ?? null, stepUpSource: c.step_up_source ?? null, priorValuationB: num(c.prior_valuation_busd),
     priorValuationDate: c.prior_valuation_date, valuationDate: c.valuation_date, valuationSourceUrl: c.valuation_source_url,
     priorRoundLabel: c.prior_round_label, priorRoundDate: c.prior_round_date, priorRoundSourceUrl: c.prior_round_source_url, headcountBand: c.headcount_band, headcountSourceUrl: c.headcount_source_url, headcountAsOf: c.headcount_as_of, totalRaisedSourceUrl: c.total_raised_source_url, sourceUrl: c.source_url, dataSource: c.data_source, lastVerified: c.last_verified,
     linkedinUrl: c.linkedin_url, cbsLookup: c.cbs_lookup, cbsPeopleFound: num(c.cbs_people_found), ats: c.ats, careersUrl: c.careers_page_url,

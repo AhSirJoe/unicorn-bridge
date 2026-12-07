@@ -2,7 +2,7 @@
  * Computed values. Nothing here uses AI and nothing ranks students or scores companies.
  *  - Role status: Live until a role misses a scheduled refresh (the CMC's interval plus 3 days, at least 14 days), then Unverified.
  *    Closed roles never reach the app.
- *  - Momentum: months since the last round and the valuation step-up (post-money ÷ the prior round's post-money). Facts only.
+ *  - Momentum: months since the last round and the valuation step-up as reported (pre-money ÷ the prior round's post-money). Facts only.
  *  - Tie strength (orders people cards for one student, never shown to anyone else). Full definitions: docs/METRICS.md.
  *      Things in common (0–4): a CBS person (alum, student or staff), spoke at a CBS or club event,
  *      a shared past employer, works in a function you target.
@@ -78,25 +78,14 @@ export function monthsSinceRound(c: Company, now = new Date()): number | null {
   if (!d) return null;
   return Math.max(0, (now.getFullYear() - d.getFullYear()) * 12 + (now.getMonth() - d.getMonth()));
 }
-/** The last month a round date covers: "2026-Q1" → "2026-03", "2024" → "2024-12", "2026-02-10" → "2026-02". */
-function lastMonthOf(d: string | null | undefined): string | null {
-  if (!d) return null;
-  const q = d.match(/^(\d{4})-Q([1-4])$/);
-  if (q) return `${q[1]}-${String(Number(q[2]) * 3).padStart(2, "0")}`;
-  if (/^\d{4}$/.test(d)) return `${d}-12`;
-  return /^\d{4}-\d{2}/.test(d) ? d.slice(0, 7) : null;
-}
 /**
- * Valuation step-up: the post-money valuation at the latest round ÷ the post-money valuation at the round before it.
- * Only when both are reported (not estimates). A valuation dated after the last round (a tender or secondary sale)
- * is not a round price, so it gets no step-up.
+ * Valuation step-up, as PitchBook reports it: the pre-money valuation of the latest round ÷ the post-money valuation
+ * of the round before. Taken as reported, never computed from round sizes, and left out when the valuation behind it
+ * is an estimate.
  */
 export function valuationChange(c: Company) {
-  if (!c.valuationB || !c.priorValuationB || c.valuationEstimate) return null;
-  const val = lastMonthOf(c.valuationDate), round = lastMonthOf(c.lastRoundDate), prior = lastMonthOf(c.priorValuationDate);
-  if (val && round && val > round) return null;
-  if (val && prior && prior >= val) return null;
-  return { from: c.priorValuationB, to: c.valuationB, since: c.priorValuationDate, ratio: c.valuationB / c.priorValuationB };
+  if (!c.stepUp) return null;
+  return { ratio: c.stepUp, rounds: c.stepUpRounds ?? null, source: c.stepUpSource ?? null };
 }
 
 /* ---------- People ---------- */

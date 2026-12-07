@@ -67,6 +67,7 @@ export interface CompanyRec {
   headcount_band: string | null; headcount_source_url: string | null; headcount_as_of: string | null;
   total_raised_source_url: string | null;
   valuation_estimate: number;
+  step_up: number | null; step_up_rounds: string | null; step_up_source: string | null;
   source_url: string; data_source: string; last_verified: string; linkedin_url: string | null;
   cbs_lookup: string; cbs_people_found: number | null; ats: string | null; ats_token: string | null;
   ats_api_url: string | null; ats_confidence: string | null; careers_page_url: string | null;
@@ -198,6 +199,10 @@ export function buildBundle(input: SeedInput): { bundle: SeedBundle; report: Imp
     total_raised_source_url: str(c.total_raised_source_url),
     // 1 when the valuation is a press estimate (e.g. Calcalist), not a company disclosure.
     valuation_estimate: c.valuation_estimate === "1" ? 1 : 0,
+    // The original seed's step_up column was a round-size ratio; only a sourced valuation step-up is kept.
+    step_up: str(c.step_up_source) ? num(c.step_up) : null,
+    step_up_rounds: str(c.step_up_rounds),
+    step_up_source: str(c.step_up_source),
     source_url: c.source_url,
     data_source: c.data_source ?? "",
     last_verified: c.last_verified,

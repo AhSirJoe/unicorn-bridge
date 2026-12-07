@@ -59,6 +59,10 @@ export interface Company {
   investors: string | null;
   valuationB: number | null; // reported, USD billions
   valuationEstimate?: boolean; // a press estimate, not a company disclosure
+  /** Valuation step-up as reported (PitchBook): pre-money of the latest round ÷ post-money of the round before. */
+  stepUp?: number | null;
+  stepUpRounds?: string | null;
+  stepUpSource?: string | null;
   priorValuationB: number | null;
   priorValuationDate: string | null;
   valuationDate: string | null;
