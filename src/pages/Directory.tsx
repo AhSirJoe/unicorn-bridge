@@ -3,7 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useBridge, useToast } from "../lib/store";
 import { FUNCTIONS, SECTORS, fnName, fnShort } from "../data/helpers";
 import type { Company, JobType, VisaStated } from "../data/types";
-import { FUNDING_BANDS, billions, cbsCountLabel, money, roundDateLabel, stepUp, valuationChange } from "../lib/compute";
+import { isRecruitingEvent, FUNDING_BANDS, billions, cbsCountLabel, money, roundDateLabel, stepUp, valuationChange } from "../lib/compute";
 import { SORTS, companyRows, inSectors, sortRows } from "../lib/match";
 import { CompanyLogo, Dialog, TiePill, VisaLabel } from "../components/ui";
 import { Icon } from "../components/icons";
@@ -304,11 +304,22 @@ export default function Directory() {
                         </span>
                       ))}
                       {!c.ats && <span className="tag">No public job board</span>}
-                      {db.engagements.some((e) => e.companyId === c.id) && (
-                        <span className="tag cbsdna" title="Has held info sessions or hosted visits for CBS students">
-                          Recruits at CBS · {((n) => `${n} ${n === 1 ? "event" : "events"}`)(db.engagements.filter((e) => e.companyId === c.id).length)}
-                        </span>
-                      )}
+                      {((evs) => {
+                        const rec = evs.filter((e) => isRecruitingEvent(e.type));
+                        const n = rec.length || evs.length;
+                        if (!n) return null;
+                        const label = rec.length
+                          ? `Recruits at CBS · ${n} ${n === 1 ? "info session or visit" : "info sessions and visits"}`
+                          : `Spoke at CBS · ${n} ${n === 1 ? "event" : "events"}`;
+                        return (
+                          <span
+                            className={`tag${rec.length ? " cbsdna" : ""}`}
+                            title={rec.length ? "Has held info sessions or hosted visits for CBS students" : "Someone from the company spoke at a CBS or club event. Not a recruiting event."}
+                          >
+                            {label}
+                          </span>
+                        );
+                      })(db.engagements.filter((e) => e.companyId === c.id))}
                     </div>
                     <div className="meta">
                       <span className="ties">

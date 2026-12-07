@@ -580,7 +580,7 @@ function RoleRow({ r, onFlag, needsVisa, cbsHere }: { r: Role; onFlag: () => voi
   );
 }
 
-/** The company's CBS history: info sessions, HQ visits and who came. A strong signal that they hire from CBS. */
+/** The company's CBS history: info sessions and HQ visits (recruiting), plus talks and panels (speaking only), and who came. */
 function CbsHistory({ items, name, openPerson }: { items: CompanyEngagement[]; name: string; openPerson: (id: string) => void }) {
   const { db } = useBridge();
   const years = [...new Set(items.map((e) => e.academicYear ?? "Date not listed"))];

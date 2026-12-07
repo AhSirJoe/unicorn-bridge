@@ -169,6 +169,8 @@ export const monthYear = (iso: string | null) => {
 };
 
 /** An event later than this month (YYYY-MM or a full date): speakers are "speaking at", not "spoke at". */
+/** Events a company holds to hire from CBS (info sessions, HQ visits). A talk or panel is not recruiting. */
+export const isRecruitingEvent = (type: string) => /^(info session|hq visit|coffee chat|recruiting)/i.test(type.trim());
 export const isUpcoming = (date: string | null | undefined) => {
   if (!date) return false;
   // A full date (YYYY-MM-DD) is upcoming until the day itself; a month (YYYY-MM) until that month starts.

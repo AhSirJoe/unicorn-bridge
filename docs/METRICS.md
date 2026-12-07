@@ -71,8 +71,12 @@ N is LinkedIn's count on the company's People tab with the CBS school filter. M 
 ### "What the CBS people here have in common"
 Shown when at least 2 of the company's CBS people work in the same function: "2 of the 3 CBS people here work in X". When their class year and start month are both known, it adds how many months after graduation (May of the class year) they joined, counting gaps of 0 to 12 months only. A fact from profiles, not a recommendation.
 
-### "Recruits at CBS · N events" and the CBS history band
-CBS events the company hosted or joined (info sessions, HQ visits, panels and talks), past and scheduled, from CBS and club event listings. An event dated after today is tagged Upcoming, and its speakers read "Speaking at"; past events read "Spoke at".
+### "Recruits at CBS" and "Spoke at CBS" tags, and the CBS history band
+CBS events the company hosted or joined, past and scheduled, from CBS and club event listings. The tag says which kind:
+- **Recruits at CBS · N info sessions and visits:** the company held an info session or hosted an HQ visit for CBS students, events whose purpose is hiring from CBS. N counts only those.
+- **Spoke at CBS · N events:** someone from the company spoke at a CBS or club event (a club talk, panel or conference), and the company held no recruiting event. A talk shows interest in CBS, not a plan to hire from it, so it never earns the recruiting tag.
+
+The company page lists every event. An event dated after today is tagged Upcoming, and its speakers read "Speaking at"; past events read "Spoke at".
 
 ## Roles
 
